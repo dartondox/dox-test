@@ -133,10 +133,10 @@ packages:
     dependency: transitive
     description:
       name: cli_util
-      sha256: da2a2b22f919995eb427edab07725e2be0b1281ef26770f6ce3a213355565262
+      sha256: d074d976edc0137e8730a064b22c8e5ea25c7ef7dde32bd94ab736934fb815f5
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.1"
+    version: "0.6.2"
   clock:
     dependency: transitive
     description:
@@ -237,10 +237,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_cache_database
-      sha256: d0597f1fb9e9d8ca244f2a9a49b88c9a493fad6d3811fef43ec42740fa5195f9
+      sha256: "3c92d30c433ee016472c17f074f627c555112dd410a0178b0734903b755e0571"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.5"
+    version: "3.2.6"
   dox_core:
     dependency: "direct main"
     description:
@@ -325,18 +325,18 @@ packages:
     dependency: "direct main"
     description:
       name: dox_migration
-      sha256: "8552338df739d89d57b4df4a1b44f5a973ec31f20e38b48ff6d27b4e4421a5ec"
+      sha256: db18a489906cf347d4a3cc77f75dea9ffea564d41967c704d35824881bd9a45c
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.5"
+    version: "3.2.6"
   dox_mysql_native:
     dependency: transitive
     description:
       name: dox_mysql_native
-      sha256: "267aa21dee8b8ad0f03cd6726d57e992d7ba5bb5440b7ec12a98d895a07d334b"
+      sha256: "19bead11ccb3c90487684b0808575bedf685944b89fe7c31713624fe7579ce94"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.2"
+    version: "3.2.3"
   dox_openapi:
     dependency: "direct dev"
     description:
@@ -349,10 +349,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_orm
-      sha256: eb9bc6440441c4de06a14ba22febed38f99a3670f968318fe196cffb9beadf81
+      sha256: "62933861f15e7c674a1aad659511a7066f8ce1510aaaef44a21d2d95dfd9de56"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.5"
+    version: "3.2.6"
   dox_pdf_lib:
     dependency: transitive
     description:
@@ -373,10 +373,10 @@ packages:
     dependency: transitive
     description:
       name: dox_postgres_native
-      sha256: deefa46c65f998bf759b601c9781629ea0f65a9a214df1b26defaef36ba69797
+      sha256: "17827c0670f8fbdafc10602977f0d4a6754fb4db22f52100645453f3304c1ce4"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.2"
+    version: "3.2.3"
   dox_queue:
     dependency: "direct main"
     description:
