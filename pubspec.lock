@@ -245,10 +245,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: "8f1b871390da4b5e86deff525e61f81824b712b35d30d6c2e7cc5f7f376e8a5c"
+      sha256: "66944b2f09a0745cf603a7e7a31b97291a64becfa3fb460c88a6348c23a7f122"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.8"
+    version: "3.2.9"
   dox_graphql:
     dependency: "direct main"
     description:
@@ -293,10 +293,10 @@ packages:
     dependency: transitive
     description:
       name: dox_http_native
-      sha256: b030f23a595caa96f867c3662be917e6abccf65ea63f708e36cbea3e51c9944a
+      sha256: "302940cd40927afc3061af21018d0c33bd870a45016396d6016beecf48a34277"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.7"
+    version: "3.2.8"
   dox_inertia:
     dependency: "direct main"
     description:
@@ -333,10 +333,10 @@ packages:
     dependency: transitive
     description:
       name: dox_mysql_native
-      sha256: "19bead11ccb3c90487684b0808575bedf685944b89fe7c31713624fe7579ce94"
+      sha256: "4f765f1137631e6bc28b01ef51966c102da69082e55c2442631615b6570fb78f"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.3"
+    version: "3.2.4"
   dox_openapi:
     dependency: "direct dev"
     description:
@@ -373,10 +373,10 @@ packages:
     dependency: transitive
     description:
       name: dox_postgres_native
-      sha256: "17827c0670f8fbdafc10602977f0d4a6754fb4db22f52100645453f3304c1ce4"
+      sha256: be03a84002471a1aa7c5d83fab1cced1da24bd65885f4288150fd6f59d68ca7d
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.3"
+    version: "3.2.4"
   dox_queue:
     dependency: "direct main"
     description:
@@ -493,10 +493,10 @@ packages:
     dependency: transitive
     description:
       name: googleapis_auth
-      sha256: "6c37e60a7e9139b6cb143615b740663f427ffd5162f47c06eb8b9632fc217520"
+      sha256: "2456534364fe2be73edb694a550daed1d29e9b88ebba2dae05e196c96db1e691"
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.7"
+    version: "2.4.0"
   gql:
     dependency: transitive
     description:
