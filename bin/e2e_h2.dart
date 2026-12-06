@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dox_core/dox_core.dart';
+import 'package:dox_test/bootstrap.dart';
 import 'package:dox_test/config/app.dart';
 
 /// The app server with small HTTP/2 limits, for the limit checks of
@@ -56,5 +57,5 @@ void main() async {
       errorPage: old.errorPage,
     ),
   );
-  await Dox().startServer();
+  await Dox().startServer(server: appServer);
 }

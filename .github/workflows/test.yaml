@@ -65,8 +65,14 @@ jobs:
         include:
           - db: sqlite
             sdk: '3.13.0'
+          # the app on dox_http_server (DOX_SERVER=dox, see
+          # lib/bootstrap.dart), on Postgres only
+          - db: postgres
+            sdk: stable
+            server: dox
     env:
       DB_CONNECTION: ${{ matrix.db }}
+      DOX_SERVER: ${{ matrix.server }}
     services:
       postgres:
         image: postgres:16
