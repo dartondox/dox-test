@@ -60,6 +60,9 @@ jobs:
       matrix:
         db: [postgres, mysql, sqlite]
         sdk: [stable]
+        # native: the default server. An include with server: dox is a
+        # new job, not a change of the native one.
+        server: [native]
         # Dox supports Dart 3.13 and newer: one extra job checks the
         # lowest SDK, on SQLite only.
         include:
