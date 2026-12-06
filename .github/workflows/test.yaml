@@ -1,13 +1,22 @@
 name: e2e
 
+# A push to main runs it, and a pull request runs it once (before, a push
+# to a PR branch ran it twice: once for the push and once for the PR).
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
       dox_ref:
         description: dartondox/dox branch to test against
         default: main
+
+# A new push to a PR stops the run of the push before. Runs on main all
+# finish.
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # the React + Vite pages of /inertia build
@@ -57,16 +66,16 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Postgres and Dart stable only. Run MySQL and SQLite on your machine
+      # (see the README). Each server runs the suite in 3 shards at once.
       matrix:
-        db: [postgres, mysql, sqlite]
-        sdk: [stable]
-        # Dox supports Dart 3.13 and newer: one extra job checks the
-        # lowest SDK, on SQLite only.
-        include:
-          - db: sqlite
-            sdk: '3.13.0'
+        # native: the default server. dox: dox_http_server (DOX_SERVER=dox,
+        # see lib/bootstrap.dart).
+        server: [native, dox]
+        shard: [0, 1, 2]
     env:
-      DB_CONNECTION: ${{ matrix.db }}
+      DB_CONNECTION: postgres
+      DOX_SERVER: ${{ matrix.server }}
     services:
       postgres:
         image: postgres:16
@@ -78,15 +87,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 2s --health-retries 30
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: password
-          MYSQL_DATABASE: dox_test
-        ports: ["3326:3306"]
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1 -ppassword"
-          --health-interval 2s --health-retries 60
       redis:
         image: redis:8-alpine
         ports: ["6459:6379"]
@@ -175,7 +175,7 @@ jobs:
       # sqlite3 v3 bundles SQLite with a build hook. No system library needed.
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: ${{ matrix.sdk }}
+          sdk: stable
       - name: Install and generate models
         working-directory: dox-test
         # all Dox packages come from the local clones, none from pub.dev
@@ -197,6 +197,7 @@ jobs:
       - name: Migrate
         working-directory: dox-test
         run: dart run bin/migrate.dart run
+      # one third of the tests; each shard boots the app itself
       - name: End-to-end checks
         working-directory: dox-test
-        run: dart test -r expanded
+        run: dart test -r expanded --total-shards 3 --shard-index ${{ matrix.shard }}

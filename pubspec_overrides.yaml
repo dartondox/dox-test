@@ -8,6 +8,8 @@ dependency_overrides:
     path: ../dox/packages/dox-builder
   dox_core:
     path: ../dox/packages/dox-core
+  dox_http_server:
+    path: ../dox/packages/dox-http-server
   dox_graphql:
     path: ../dox-graphql/packages/dox-graphql
   dox_graphql_builder:

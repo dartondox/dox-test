@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:dox_core/dox_core.dart';
 // ignore: depend_on_referenced_packages
-import 'package:dox_http_native/dox_http_native.dart' show NativeResponse;
+import 'package:dox_core/server/dox_server.dart';
 
 /// Routes for test/e2e_33_http2_grpc.dart (HTTP/2 on the app port).
 /// CoreRouter adds them in the group `/e33`, so they all start with
@@ -85,9 +85,9 @@ class E33Routes {
   /// trailer, HTTP/1.1 drops it.
   Future<void> trailers(DoxRequest req) async {
     req.takeOverResponse();
-    NativeResponse res = req.httpRequest.response as NativeResponse;
+    HttpResponse res = req.httpRequest.response;
     res.write('with trailers');
-    res.trailers.set('x-e33-trailer', 'yes');
+    DoxServer.adapter.trailers(res)?.set('x-e33-trailer', 'yes');
     await res.close();
   }
 
