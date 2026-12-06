@@ -45,10 +45,10 @@ packages:
     dependency: transitive
     description:
       name: bcrypt
-      sha256: "6073a700cbbc59f1d4ab27cd532755e3de5e676c4941f535f351374df849270b"
+      sha256: "2a3f1570ad2b8f23f0f65cdab89b29d98ae986ca3dcb72cba0cf1cb21fd2a112"
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.0"
+    version: "1.2.2"
   boolean_selector:
     dependency: transitive
     description:
@@ -205,10 +205,10 @@ packages:
     dependency: transitive
     description:
       name: dox_annotation
-      sha256: f4561e39a1e2e61341fef02bd3f6760db41d2c686e1e0b5a637008be6062bccd
+      sha256: c245433d9d8d2138eb26152140edabe520767943052bb4f259a11a0b62ace35e
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.1"
+    version: "3.2.2"
   dox_auth:
     dependency: "direct main"
     description:
@@ -221,10 +221,10 @@ packages:
     dependency: "direct dev"
     description:
       name: dox_builder
-      sha256: "846d89588e382882deff8d970155f31566397acaa9351902b2210642bff8f89b"
+      sha256: "3c0d7394cae8fe3196aca331f34841477e7d78996f47146b5980cdf0954964b5"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.3"
+    version: "3.2.4"
   dox_cache:
     dependency: transitive
     description:
@@ -245,10 +245,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: fa32005fd48a33ab14424e662d19b67c310bd40d3a2e9474f87e5a469630d440
+      sha256: "90bc7c40ec2a0509edcbedc81bd82f05f79fad139dc7a0ad0103aa3a0aa04ef1"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.11"
+    version: "3.2.12"
   dox_graphql:
     dependency: "direct main"
     description:
@@ -293,10 +293,18 @@ packages:
     dependency: transitive
     description:
       name: dox_http_native
-      sha256: "36394850554135880db1bb23192c5f2be850df0fabb79eef5a3b1557da4e3ddc"
+      sha256: e59f68de21a478de90f55e35a216c336dc8aab488a1bf59f5eacc1a0c75c0d0a
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.10"
+    version: "3.2.11"
+  dox_http_server:
+    dependency: "direct main"
+    description:
+      name: dox_http_server
+      sha256: a6284ef510dbc4ebcc13c388b5fdbd890d13b8719e7bd62b17db0b016f5aa970
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.1"
   dox_inertia:
     dependency: "direct main"
     description:
@@ -333,10 +341,10 @@ packages:
     dependency: transitive
     description:
       name: dox_mysql_native
-      sha256: "4f765f1137631e6bc28b01ef51966c102da69082e55c2442631615b6570fb78f"
+      sha256: d349dc5111840e62a8f74b26e148a0b654398d4fb40257e00000eb0e403902b5
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.4"
+    version: "3.2.5"
   dox_openapi:
     dependency: "direct dev"
     description:
@@ -357,10 +365,10 @@ packages:
     dependency: transitive
     description:
       name: dox_pdf_lib
-      sha256: "980e5aedf2135ec1734b879e202822a3e16a32751e0bed77eaa813eda802f337"
+      sha256: "6d5afe8b3626927a566048a49c084c41c204f73105715feaf88bbbcc9c1cd0f8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.4"
+    version: "0.0.5"
   dox_pdf_me:
     dependency: "direct main"
     description:
@@ -373,10 +381,10 @@ packages:
     dependency: transitive
     description:
       name: dox_postgres_native
-      sha256: be03a84002471a1aa7c5d83fab1cced1da24bd65885f4288150fd6f59d68ca7d
+      sha256: "6b1268d12f6d0dfc47e30bd39fa14f0715bb8161825effc9028b73a3500a7746"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.4"
+    version: "3.2.5"
   dox_queue:
     dependency: "direct main"
     description:
@@ -429,10 +437,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_view
-      sha256: "796b8b2f12c39f958a44b6761d6d263a3aeb45f762988d6c8406fded45d14605"
+      sha256: "9797a09cf3a99ac58849e38b7e7ebfabeebbc983d92034939cf3228b97b234da"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.1"
+    version: "3.2.2"
   ffi:
     dependency: transitive
     description:
@@ -669,10 +677,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: ce394bdb96208c2afb9b94b0987fccea1a0653fe43193cd70d15fc2f63b1f830
+      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
       url: "https://pub.dev"
     source: hosted
-    version: "7.2.0"
+    version: "7.3.0"
   platform:
     dependency: transitive
     description:
@@ -757,18 +765,18 @@ packages:
     dependency: transitive
     description:
       name: shelf_packages_handler
-      sha256: "89f967eca29607c933ba9571d838be31d67f53f6e4ee15147d5dc2934fee1b1e"
+      sha256: "7b777031586485816f79d8ea15470dcac045aee762d77b930185ae23374721ab"
       url: "https://pub.dev"
     source: hosted
-    version: "3.0.2"
+    version: "3.0.3"
   shelf_static:
     dependency: transitive
     description:
       name: shelf_static
-      sha256: "480504af9e5323899c5be26a4f6c2fc4437d50954d39842f0290f4ae733d57b4"
+      sha256: fe0820d26d78b824abb2d5bfdecf10606b586144c43b8304402c1c3fb1df62dd
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.0"
+    version: "1.2.1"
   shelf_web_socket:
     dependency: transitive
     description:
