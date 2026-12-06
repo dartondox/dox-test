@@ -7,3 +7,6 @@ storage/
 node_modules/
 public/build/
 public/hot
+
+# build_runner output: CI and `dart run build_runner build` make it
+*.g.dart
