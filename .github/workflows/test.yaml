@@ -1,13 +1,22 @@
 name: e2e
 
+# A push to main runs it, and a pull request runs it once (before, a push
+# to a PR branch ran it twice: once for the push and once for the PR).
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
       dox_ref:
         description: dartondox/dox branch to test against
         default: main
+
+# A new push to a PR stops the run of the push before. Runs on main all
+# finish.
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # the React + Vite pages of /inertia build
