@@ -75,7 +75,7 @@ dart run ../dox-cli/bin/dox.dart openapi:generate   # storage/openapi/openapi.js
 
 ## CI
 
-`.github/workflows/test.yaml` runs `dart test` three times: on Postgres, MySQL and SQLite.
+`.github/workflows/test.yaml` runs `dart test` on Postgres with Dart stable, on the native server and on dox_http_server (`DOX_SERVER=dox`). Each server runs the tests in 3 shards at the same time. CI does not run MySQL or SQLite. Run them on your machine (`DB_CONNECTION=mysql dart test` and `DB_CONNECTION=sqlite dart test`) when you change the ORM or a database driver.
 It checks out this repo into `dox-test` and `dartondox/dox` into `dox`, so the
 `../dox/packages` paths still work. Pick the dox branch with the `dox_ref` input
 (default `develop`). Redis is a service. MinIO starts with `docker run`.
