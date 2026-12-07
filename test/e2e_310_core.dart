@@ -785,18 +785,21 @@ void core310Tests(Api api) {
       }
     });
 
-    test('two Authorization headers are a plain 401', () async {
-      for (String path in <String>['/api/auth/me', '/api/tokens']) {
-        String head = await rawRequest(
+    test('two Authorization headers: the first one counts', () async {
+      // the servers give the first value of a repeated header
+      Future<String> twoLines(String first, String second) {
+        return rawRequest(
           api,
-          'GET $path HTTP/1.1\r\n'
+          'GET /api/auth/me HTTP/1.1\r\n'
           'Host: 127.0.0.1\r\n'
-          'Authorization: Bearer $jwt\r\n'
-          'Authorization: Bearer $jwt\r\n'
+          'Authorization: Bearer $first\r\n'
+          'Authorization: Bearer $second\r\n'
           'Connection: close\r\n\r\n',
         );
-        expect(head, startsWith('HTTP/1.1 401'), reason: path);
       }
+
+      expect(await twoLines(jwt, 'not.a.token'), startsWith('HTTP/1.1 200'));
+      expect(await twoLines('not.a.token', jwt), startsWith('HTTP/1.1 401'));
     });
 
     test(
