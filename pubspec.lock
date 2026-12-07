@@ -205,10 +205,10 @@ packages:
     dependency: transitive
     description:
       name: dox_annotation
-      sha256: c245433d9d8d2138eb26152140edabe520767943052bb4f259a11a0b62ace35e
+      sha256: "163cf3e61654045ebed6d2bb8e8566d230f0ec7b41869b0805fa01c0ea189747"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.2"
+    version: "3.2.3"
   dox_auth:
     dependency: "direct main"
     description:
@@ -245,10 +245,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: "90bc7c40ec2a0509edcbedc81bd82f05f79fad139dc7a0ad0103aa3a0aa04ef1"
+      sha256: "17ebf48658f01bea227f0ed6c558ad141e2103cafc0e25fc759cd6ca75072a59"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.12"
+    version: "3.2.13"
   dox_graphql:
     dependency: "direct main"
     description:
@@ -277,10 +277,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_grpc
-      sha256: efe4326d6797393da0b4d9bcdaeb220d803367b350f834303259418620398455
+      sha256: a4c530512bff754eb43f7d7233e93d2cd8835e1594530350869b4fd898597557
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.3"
+    version: "0.0.5"
   dox_http_client:
     dependency: transitive
     description:
@@ -293,18 +293,18 @@ packages:
     dependency: transitive
     description:
       name: dox_http_native
-      sha256: e59f68de21a478de90f55e35a216c336dc8aab488a1bf59f5eacc1a0c75c0d0a
+      sha256: "2b78ced65712209e043010cc920ddc8d11b0c48732a66d10d69042ee20de9810"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.11"
+    version: "3.2.12"
   dox_http_server:
     dependency: "direct main"
     description:
       name: dox_http_server
-      sha256: a6284ef510dbc4ebcc13c388b5fdbd890d13b8719e7bd62b17db0b016f5aa970
+      sha256: "72a57f89a878c8bce4939727ff3d8a26310a05e33403e58be2708a9e20675b66"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.1"
+    version: "0.0.2"
   dox_inertia:
     dependency: "direct main"
     description:
@@ -413,10 +413,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_socketio
-      sha256: f5982afb519cb570867a749b3af79e74d0f90bb6be5de2800aeacc443061009d
+      sha256: c8669a9d056bc948eee1c15ded821b2a8eedb69fd1b63152e8f5c6fdf3d50db7
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.2"
+    version: "3.2.3"
   dox_storage:
     dependency: "direct main"
     description:
@@ -821,10 +821,10 @@ packages:
     dependency: transitive
     description:
       name: sqlite3
-      sha256: "1ae2e821614e7b69628ecb64273e8bc5401b14ab166ee7ea0035c35bb136cbd7"
+      sha256: "8efa54b108f59226dbbadde218c7949e87ebccbe29eb9fa69d3dede486cb1e7d"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.2"
+    version: "3.9.3"
   stack_trace:
     dependency: transitive
     description:
