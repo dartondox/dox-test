@@ -4,6 +4,8 @@ dependency_overrides:
     path: ../dox/packages/dox-annotation
   dox_auth:
     path: ../dox-auth/packages/dox-auth
+  dox_permission:
+    path: ../dox-auth/packages/dox-permission
   dox_builder:
     path: ../dox/packages/dox-builder
   dox_core:

@@ -38,6 +38,7 @@ import 'e2e_33_http2_grpc.dart';
 import 'e2e_33_mcp.dart';
 import 'e2e_33_graphql.dart';
 import 'e2e_pdfme.dart';
+import 'e2e_permission.dart';
 
 /// End to end checks. Starts the real server on a fresh database,
 /// then calls every endpoint over HTTP and Socket.IO.
@@ -1998,6 +1999,11 @@ void main() {
 
   /// The pdfme playground route: dox_pdf_me (test/e2e_pdfme.dart).
   pdfmeTests(api);
+
+  /// dox_permission in a real app: roles, permissions, the JWT user
+  /// cache, 3 isolates with isolateGroups off and on
+  /// (test/e2e_permission.dart).
+  permissionTests(api);
 }
 
 Future<Profile?> profileOf(int userId) async {

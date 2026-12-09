@@ -1,6 +1,7 @@
 import 'package:dox_mailer/dox_mailer.dart' show Address, Notifiable;
 import 'package:dox_graphql/dox_graphql.dart';
 import 'package:dox_orm/dox_orm.dart';
+import 'package:dox_permission/dox_permission.dart';
 import 'package:dox_test/app/models/post/post.model.dart';
 import 'package:dox_test/app/models/profile/profile.model.dart';
 
@@ -14,7 +15,7 @@ part 'user.model.g.dart';
 @GraphQL(guard: true)
 @GraphQLAll()
 @GraphQLFind()
-class User extends UserGenerator with Notifiable {
+class User extends UserGenerator with Notifiable, HasRoles<User> {
   /// Never send the password hash in a response.
   @override
   List<String> get hidden => <String>['password'];

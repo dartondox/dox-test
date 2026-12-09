@@ -21,6 +21,26 @@ AuthConfig authConfig = AuthConfig(
       provider: AuthProvider(model: makeAuthUser),
     ),
 
+    /// JWT with `userCacheTtl`, for the dox_permission checks
+    /// (test/e2e_permission.dart). `permjwt` has `revocation: true`,
+    /// `permjwtnr` has it off.
+    'permjwt': AuthGuard(
+      driver: JwtAuthDriver(
+        secret: SecretKey(env.appKey),
+        revocation: true,
+        revocationStore: 'redis',
+        userCacheTtl: Duration(seconds: 60),
+      ),
+      provider: AuthProvider(model: makeAuthUser),
+    ),
+    'permjwtnr': AuthGuard(
+      driver: JwtAuthDriver(
+        secret: SecretKey(env.appKey),
+        userCacheTtl: Duration(seconds: 60),
+      ),
+      provider: AuthProvider(model: makeAuthUser),
+    ),
+
     /// Session login for browser pages (/web-auth and /inertia).
     'web': AuthGuard(
       driver: SessionAuthDriver(),
