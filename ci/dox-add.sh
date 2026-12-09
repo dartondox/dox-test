@@ -28,7 +28,7 @@ overrides() {
   echo "# the Dox packages of the clones, not the ones on pub.dev"
   echo "dependency_overrides:"
   for dir in "$parent"/dox/packages/*/ "$parent"/dox-orm/packages/*/ \
-    "$parent"/dox-queue/packages/*/ "$parent"/dox-auth/ "$parent"/dox-openapi/ \
+    "$parent"/dox-queue/packages/*/ "$parent"/dox-auth/packages/*/ "$parent"/dox-openapi/ \
     "$parent"/dox-validation/ "$parent"/dox-socketio/ "$parent"/dox-storage/ \
     "$parent"/dox-mailer/ "$parent"/dox-view/ "$parent"/dox-inertia/ \
     "$parent"/dox-scheduler/ "$parent"/dox-mcp/ "$parent"/ioredis/ \
