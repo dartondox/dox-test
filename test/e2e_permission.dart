@@ -88,6 +88,13 @@ class _PermApp {
       }
     }
     expect(up, true, reason: '$log');
+    // With isolateGroups the isolates start one after another, and the
+    // first one answers at once. The primary isolate opens its port last,
+    // and then logs this line: wait for it, so all 3 isolates serve.
+    for (int i = 0; i < 1200 && !'$log'.contains('Server started'); i++) {
+      await Future<void>.delayed(Duration(milliseconds: 100));
+    }
+    expect('$log', contains('Server started'), reason: 'not all isolates up');
     http.Response seed = await call('POST', '/seed');
     expect(seed.statusCode, 200, reason: '${seed.body}\n$log');
   }
@@ -206,8 +213,7 @@ void _permissionGroup(Api api, bool groups) {
     tearDownAll(app.stop);
 
     test('the app starts with 3 isolates and the provider', () async {
-      // with isolateGroups the primary isolate logs no start line
-      if (!groups) expect('${app.log}', contains('3 isolate'));
+      expect('${app.log}', contains('3 isolate'));
       // no warning that isolateGroups could not run
       expect('${app.log}', isNot(contains('isolateGroups is on, but')));
       // the gate fallback is there: a role with a permission lets a user in
@@ -671,6 +677,9 @@ void _cacheTests(_PermApp app) {
         '/u/user/${user.id}/roles/admin',
       );
       int writer = done['isolate'] as int;
+      if (Platform.isLinux) {
+        expect(warmed.length, greaterThan(1), reason: '$warmed');
+      }
       Set<int> fresh = <int>{};
       Set<int> stale = <int>{};
       for (http.Response res in await user.hammer('/role/admin', count: 30)) {
