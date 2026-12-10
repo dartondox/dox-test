@@ -15,6 +15,8 @@ import '2026_11_03_112722_create_access_tokens_table.dart' as m10;
 import '2026_11_13_000001_create_batches_and_cache_tables.dart' as m11;
 import '2026_11_21_000001_create_e32y_items_table.dart' as m12;
 import '2026_11_21_100000_create_gql_secrets_table.dart' as m13;
+import '2026_12_10_064429_create_permission_tables.dart' as m14;
+import '2026_12_10_064455_create_admins_table.dart' as m15;
 
 /// all Dart migrations of db/migration, sorted by name
 final List<MigrationEntry> migrations = <MigrationEntry>[
@@ -60,5 +62,13 @@ final List<MigrationEntry> migrations = <MigrationEntry>[
   MigrationEntry(
     '2026_11_21_100000_create_gql_secrets_table',
     m13.CreateGqlSecretsTable(),
+  ),
+  MigrationEntry(
+    '2026_12_10_064429_create_permission_tables',
+    m14.CreatePermissionTables(),
+  ),
+  MigrationEntry(
+    '2026_12_10_064455_create_admins_table',
+    m15.CreateAdminsTable(),
   ),
 ];
