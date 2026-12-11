@@ -39,6 +39,7 @@ import 'e2e_33_mcp.dart';
 import 'e2e_33_graphql.dart';
 import 'e2e_pdfme.dart';
 import 'e2e_permission.dart';
+import 'e2e_telescope.dart';
 
 /// End to end checks. Starts the real server on a fresh database,
 /// then calls every endpoint over HTTP and Socket.IO.
@@ -2004,6 +2005,11 @@ void main() {
   /// cache, 3 isolates with isolateGroups off and on
   /// (test/e2e_permission.dart).
   permissionTests(api);
+
+  /// dox_telescope in a real app: requests, queries, exceptions and
+  /// jobs, 3 isolates with isolateGroups off and on
+  /// (test/e2e_telescope.dart).
+  telescopeTests(api);
 }
 
 Future<Profile?> profileOf(int userId) async {

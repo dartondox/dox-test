@@ -1,0 +1,235 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
+import 'package:http/http.dart' as http;
+import 'package:test/test.dart';
+
+import 'e2e_310_core.dart' show PortApi;
+import 'e2e_test.dart' show Api;
+
+/// dox_telescope in a real app: a server with 3 isolates
+/// (bin/e2e_permission.dart, with TELESCOPE_ENABLED=true), with
+/// `CoreFlags.isolateGroups` off and on. Each isolate records on its
+/// own and writes to the `telescope_entries` table of the app database.
+/// The test reads the table and the dashboard at /telescope.
+/// e2e_test.dart calls it.
+void telescopeTests(Api api) {
+  for (bool groups in <bool>[false, true]) {
+    _telescopeGroup(groups);
+  }
+}
+
+/// the HTML of the dashboard is saved here, to look at it
+final String? _htmlDir = Platform.environment['TELESCOPE_HTML_DIR'];
+
+class _TelescopeApp {
+  _TelescopeApp(this.groups);
+
+  final bool groups;
+  late PortApi child;
+  Process? server;
+  final StringBuffer log = StringBuffer();
+
+  Future<void> start() async {
+    ServerSocket free = await ServerSocket.bind('127.0.0.1', 0);
+    int port = free.port;
+    await free.close();
+    child = PortApi(port);
+    Process proc = await Process.start(
+      'dart',
+      <String>['run', 'bin/e2e_permission.dart'],
+      environment: <String, String>{
+        'APP_PORT': '$port',
+        'APP_URL': 'http://127.0.0.1:$port',
+        'APP_TOTAL_ISOLATE': '3',
+        'APP_ISOLATE_GROUPS': '$groups',
+        'TELESCOPE_ENABLED': 'true',
+      },
+    );
+    server = proc;
+    proc.stdout.transform(utf8.decoder).listen(log.write);
+    proc.stderr.transform(utf8.decoder).listen(log.write);
+    bool up = false;
+    for (int i = 0; i < 2400 && !up; i++) {
+      try {
+        up = (await child.get('/ping')).statusCode == 200;
+      } on Exception {
+        await Future<void>.delayed(Duration(milliseconds: 100));
+      }
+    }
+    expect(up, true, reason: '$log');
+    for (int i = 0; i < 1200 && !'$log'.contains('Server started'); i++) {
+      await Future<void>.delayed(Duration(milliseconds: 100));
+    }
+    expect('$log', contains('Server started'), reason: 'not all isolates up');
+  }
+
+  Future<void> stop() async {
+    Process? p = server;
+    if (p == null) return;
+    p.kill();
+    await p.exitCode.timeout(
+      Duration(seconds: 10),
+      onTimeout: () {
+        p.kill(ProcessSignal.sigkill);
+        return -1;
+      },
+    );
+  }
+
+  Future<http.Response> get(String path, [Map<String, String>? headers]) =>
+      child.send('GET', path, headers: headers ?? <String, String>{});
+}
+
+/// the rows of `telescope_entries` whose content has [text]. Waits up to
+/// 10 s for [count] rows: each isolate writes them on its own timer.
+Future<List<Map<String, dynamic>>> _entries(
+  String type,
+  String text, {
+  int count = 1,
+}) async {
+  List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
+  for (int i = 0; i < 100; i++) {
+    rows = await QueryBuilder.table('telescope_entries')
+        .where('type', type)
+        .where('content', 'like', '%$text%')
+        .orderBy('sequence')
+        .get();
+    if (rows.length >= count) break;
+    await Future<void>.delayed(Duration(milliseconds: 100));
+  }
+  return rows;
+}
+
+Future<List<Map<String, dynamic>>> _batch(String batchId, String type) {
+  return QueryBuilder.table('telescope_entries')
+      .where('batch_id', batchId)
+      .where('type', type)
+      .orderBy('sequence')
+      .get();
+}
+
+Map<String, dynamic> _content(Map<String, dynamic> row) =>
+    jsonDecode('${row['content']}') as Map<String, dynamic>;
+
+void _telescopeGroup(bool groups) {
+  _TelescopeApp app = _TelescopeApp(groups);
+  String run = '${groups ? 'g' : 'n'}${DateTime.now().microsecondsSinceEpoch}';
+
+  group('telescope, isolateGroups $groups |', () {
+    setUpAll(app.start);
+    tearDownAll(app.stop);
+
+    test('a route with two queries and an error: one request, two queries '
+        'and the exception, on every isolate', () async {
+      // 9 requests on new connections: the isolates share them
+      List<http.Response> answers = await Future.wait(<Future<http.Response>>[
+        for (int i = 0; i < 9; i++) app.get('/tel/boom?run=$run-$i'),
+      ]);
+      for (http.Response res in answers) {
+        expect(res.statusCode, 500, reason: res.body);
+      }
+      List<Map<String, dynamic>> requests = await _entries(
+        'requests',
+        'run=$run-',
+        count: 9,
+      );
+      expect(requests, hasLength(9), reason: '$app.log');
+      for (Map<String, dynamic> req in requests) {
+        Map<String, dynamic> c = _content(req);
+        expect(c['method'], 'GET');
+        expect(c['route'], '/tel/boom');
+        expect(c['status'], 500);
+        String batch = '${req['batch_id']}';
+        List<Map<String, dynamic>> queries = await _batch(batch, 'queries');
+        expect(queries, hasLength(2), reason: '${c['uri']}');
+        expect(_content(queries[0])['sql'], contains('"users"'));
+        expect(_content(queries[1])['sql'], contains('"posts"'));
+        expect(_content(queries[0])['connection'], 'postgres');
+        List<Map<String, dynamic>> errors = await _batch(batch, 'exceptions');
+        expect(errors, hasLength(1));
+        // the error of this request, not of another one
+        String uri = '${c['uri']}';
+        expect(
+          _content(errors.single)['message'],
+          'Bad state: telescope boom ${uri.split('run=').last}',
+        );
+      }
+
+      // the dashboard shows it
+      Map<String, dynamic> first = requests.first;
+      http.Response list = await app.get('/telescope/requests');
+      expect(list.statusCode, 200);
+      expect(list.body, contains('/tel/boom?run=$run-'));
+      http.Response detail = await app.get(
+        '/telescope/requests/${first['uuid']}',
+      );
+      expect(detail.statusCode, 200);
+      expect(detail.body, contains('Queries (2)'));
+      expect(detail.body, contains('Exceptions (1)'));
+      expect(detail.body, contains('telescope boom'));
+      expect(detail.body, isNot(contains('<script')));
+      String? dir = _htmlDir;
+      if (dir != null) {
+        Directory(dir).createSync(recursive: true);
+        String mode = groups ? 'groups' : 'no-groups';
+        File('$dir/requests-$mode.html').writeAsStringSync(list.body);
+        File('$dir/request-detail-$mode.html').writeAsStringSync(detail.body);
+      }
+      http.Response errorsPage = await app.get('/telescope/exceptions');
+      // the same error at the same place: one family, counted
+      expect(errorsPage.body, matches(RegExp(r'>(9|18) times<')));
+    });
+
+    test('the password and the Authorization header are hidden', () async {
+      http.Response res = await app.child.send(
+        'POST',
+        '/tel/login',
+        headers: <String, String>{
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer tel-secret-$run',
+          'Cookie': 'sid=tel-cookie-$run',
+        },
+        body: jsonEncode(<String, String>{
+          'email': 'tel-$run@x.com',
+          'password': 'tel-pass-$run',
+        }),
+      );
+      expect(res.statusCode, 200);
+      List<Map<String, dynamic>> rows = await _entries('requests', 'tel-$run@');
+      expect(rows, hasLength(1));
+      String raw = '${rows.single['content']}';
+      expect(raw, isNot(contains('tel-pass-$run')));
+      expect(raw, isNot(contains('tel-secret-$run')));
+      expect(raw, isNot(contains('tel-cookie-$run')));
+      Map<String, dynamic> c = _content(rows.single);
+      expect(c['payload']['password'], '********');
+      expect(c['response']['password'], '********');
+      expect(c['headers']['authorization'], '********');
+      expect(c['headers']['cookie'], '********');
+      http.Response page = await app.get(
+        '/telescope/requests/${rows.single['uuid']}',
+      );
+      expect(page.statusCode, 200);
+      expect(page.body, contains('tel-$run@x.com'));
+      expect(page.body, isNot(contains('tel-pass-$run')));
+    });
+
+    test('the dashboard does not record itself', () async {
+      (await app.get('/telescope/requests')).statusCode;
+      await Future<void>.delayed(Duration(milliseconds: 1500));
+      List<Map<String, dynamic>> rows = await QueryBuilder.table(
+        'telescope_entries',
+      ).where('content', 'like', '%telescope_entries%').get();
+      expect(rows, isEmpty);
+      List<Map<String, dynamic>> own =
+          await QueryBuilder.table('telescope_entries')
+              .where('type', 'requests')
+              .where('content', 'like', '%"/telescope%')
+              .get();
+      expect(own, isEmpty);
+    });
+  });
+}

@@ -52,6 +52,8 @@ dependency_overrides:
     path: ../dox-socketio
   dox_storage:
     path: ../dox-storage
+  dox_telescope:
+    path: ../dox-telescope
   dox_validation:
     path: ../dox-validation
   dox_view:
