@@ -202,144 +202,164 @@ packages:
     source: hosted
     version: "3.1.14"
   dox_annotation:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox/packages/dox-annotation"
-      relative: true
-    source: path
+      name: dox_annotation
+      sha256: "163cf3e61654045ebed6d2bb8e8566d230f0ec7b41869b0805fa01c0ea189747"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.3"
   dox_auth:
     dependency: "direct main"
     description:
-      path: "../dox-auth/packages/dox-auth"
-      relative: true
-    source: path
+      name: dox_auth
+      sha256: "505d400c9a8bcd5adefe7260e68159a3a9375ffd6bb16ed6dda34532a49aaa14"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.3"
   dox_builder:
     dependency: "direct dev"
     description:
-      path: "../dox/packages/dox-builder"
-      relative: true
-    source: path
+      name: dox_builder
+      sha256: d567d5c9bbe06c9b83db43e044ae715c68b209d1be5dfac24350a6986c45976e
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.5"
   dox_cache:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox/packages/dox-cache"
-      relative: true
-    source: path
+      name: dox_cache
+      sha256: "4f6f52106ff41c7cc1da485958ea11acadaa52f27d9ac0da579b0133df1af716"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.2"
   dox_cache_database:
     dependency: "direct main"
     description:
-      path: "../dox-orm/packages/dox-cache-database"
-      relative: true
-    source: path
+      name: dox_cache_database
+      sha256: "3c92d30c433ee016472c17f074f627c555112dd410a0178b0734903b755e0571"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.6"
   dox_core:
     dependency: "direct main"
     description:
-      path: "../dox/packages/dox-core"
-      relative: true
-    source: path
+      name: dox_core
+      sha256: "29f2c0e8c5fc9e953292b762c2e0d06d62e8f7cba9681fba200cdf643998302e"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.15"
   dox_graphql:
     dependency: "direct main"
     description:
-      path: "../dox-graphql/packages/dox-graphql"
-      relative: true
-    source: path
+      name: dox_graphql
+      sha256: "444fdd50297c8d46c24c1d85f4c9fd02ff18efdf44451bd082333e7d4fe21c87"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.2"
   dox_graphql_builder:
     dependency: "direct dev"
     description:
-      path: "../dox-graphql/packages/dox-graphql-builder"
-      relative: true
-    source: path
+      name: dox_graphql_builder
+      sha256: f9cd88559d1d2f04039f13ca387bb1d929264a1db68f07e968cb76d1c648db6d
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.1"
   dox_graphql_orm:
     dependency: "direct main"
     description:
-      path: "../dox-graphql/packages/dox-graphql-orm"
-      relative: true
-    source: path
+      name: dox_graphql_orm
+      sha256: "09d1734f87e6a988e6965d78136aa2d1761073056e3564e3bcb5dc1b783aa137"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.2"
   dox_grpc:
     dependency: "direct main"
     description:
-      path: "../dox-grpc"
-      relative: true
-    source: path
+      name: dox_grpc
+      sha256: a4c530512bff754eb43f7d7233e93d2cd8835e1594530350869b4fd898597557
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.5"
   dox_http_client:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox-http-native/packages/dox-http-client"
-      relative: true
-    source: path
+      name: dox_http_client
+      sha256: "2b1c0c41164bf5f3d75663f30414138aa6ccd092cae80d05e8b9fdfc31ff5d5d"
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.6"
   dox_http_native:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox-http-native/packages/dox-http-native"
-      relative: true
-    source: path
+      name: dox_http_native
+      sha256: "2b78ced65712209e043010cc920ddc8d11b0c48732a66d10d69042ee20de9810"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.12"
   dox_http_server:
     dependency: "direct main"
     description:
-      path: "../dox/packages/dox-http-server"
-      relative: true
-    source: path
+      name: dox_http_server
+      sha256: fa3d8e388a7a0a0a7e5f1b0e6f36c5ce96fc061b01c05d586725b5a98254c340
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.5"
   dox_inertia:
     dependency: "direct main"
     description:
-      path: "../dox-inertia"
-      relative: true
-    source: path
+      name: dox_inertia
+      sha256: "479809985c3f0afc691bfb043bdfae297b4004de3e4007d7f1b5ffde644a387c"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.4"
   dox_mailer:
     dependency: "direct main"
     description:
-      path: "../dox-mailer"
-      relative: true
-    source: path
+      name: dox_mailer
+      sha256: f83ae63d358093a2677066f9708ba6de4903874c902c4948ebb40328449871ec
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.4"
   dox_mcp:
     dependency: "direct main"
     description:
-      path: "../dox-mcp"
-      relative: true
-    source: path
+      name: dox_mcp
+      sha256: "378f5bdc8749cca33681e6a34afac488b060694d9d2aa6f746465dd34fce0a51"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.3"
   dox_migration:
     dependency: "direct main"
     description:
-      path: "../dox-orm/packages/dox-migration"
-      relative: true
-    source: path
+      name: dox_migration
+      sha256: db18a489906cf347d4a3cc77f75dea9ffea564d41967c704d35824881bd9a45c
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.6"
   dox_mysql_native:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox-mysql-native"
-      relative: true
-    source: path
+      name: dox_mysql_native
+      sha256: d349dc5111840e62a8f74b26e148a0b654398d4fb40257e00000eb0e403902b5
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.5"
   dox_openapi:
     dependency: "direct dev"
     description:
-      path: "../dox-openapi"
-      relative: true
-    source: path
+      name: dox_openapi
+      sha256: "0ff19aa1a4d5d294af20683fd30cc2dffd7897d7f2396f668d8d01297b370c51"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.1"
   dox_orm:
     dependency: "direct main"
     description:
-      path: "../dox-orm/packages/dox-orm"
-      relative: true
-    source: path
+      name: dox_orm
+      sha256: "62933861f15e7c674a1aad659511a7066f8ce1510aaaef44a21d2d95dfd9de56"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.6"
   dox_pdf_lib:
     dependency: transitive
@@ -360,72 +380,74 @@ packages:
   dox_permission:
     dependency: "direct main"
     description:
-      path: "../dox-auth/packages/dox-permission"
-      relative: true
-    source: path
+      name: dox_permission
+      sha256: dc086b93ffc7bcce6d986d8f88cda0afaa1cbf9186abcec0c9c29ff7e1ffe656
+      url: "https://pub.dev"
+    source: hosted
     version: "0.0.1"
   dox_postgres_native:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox-postgres-native"
-      relative: true
-    source: path
+      name: dox_postgres_native
+      sha256: "6b1268d12f6d0dfc47e30bd39fa14f0715bb8161825effc9028b73a3500a7746"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.5"
   dox_queue:
     dependency: "direct main"
     description:
-      path: "../dox-queue/packages/dox-queue"
-      relative: true
-    source: path
+      name: dox_queue
+      sha256: "7469221523730064a5074743b0223b1c0533306cfb0d823a78b33e0c78e92b3d"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.2"
   dox_queue_database:
     dependency: "direct main"
     description:
-      path: "../dox-queue/packages/dox-queue-database"
-      relative: true
-    source: path
+      name: dox_queue_database
+      sha256: "161c5fa60f7eead5c0364e813cf2a46dd6b895187742699eae8d19ad1e9c8f3b"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.2"
   dox_scheduler:
     dependency: "direct main"
     description:
-      path: "../dox-scheduler"
-      relative: true
-    source: path
+      name: dox_scheduler
+      sha256: "6a09c6b89be1f232430949b36832e5d1252eea7bbe4007919cf2dce4a19593cb"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.3"
   dox_socketio:
     dependency: "direct main"
     description:
-      path: "../dox-socketio"
-      relative: true
-    source: path
+      name: dox_socketio
+      sha256: c8669a9d056bc948eee1c15ded821b2a8eedb69fd1b63152e8f5c6fdf3d50db7
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.3"
   dox_storage:
     dependency: "direct main"
     description:
-      path: "../dox-storage"
-      relative: true
-    source: path
+      name: dox_storage
+      sha256: "342844e0edbb0da7bc8e672301feb5abe88c63f57a89ff59f84c7fe3f3a63f45"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.4"
-  dox_telescope:
-    dependency: "direct main"
-    description:
-      path: "../dox-telescope"
-      relative: true
-    source: path
-    version: "0.0.1"
   dox_validation:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../dox-validation"
-      relative: true
-    source: path
+      name: dox_validation
+      sha256: d53cc7ff810dc1a6cd59d6d7e101e365b26536f91e96915edc2206de84bad70f
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.1"
   dox_view:
     dependency: "direct main"
     description:
-      path: "../dox-view"
-      relative: true
-    source: path
+      name: dox_view
+      sha256: "9797a09cf3a99ac58849e38b7e7ebfabeebbc983d92034939cf3228b97b234da"
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.2"
   ffi:
     dependency: transitive
@@ -566,9 +588,10 @@ packages:
   ioredis:
     dependency: "direct dev"
     description:
-      path: "../ioredis"
-      relative: true
-    source: path
+      name: ioredis
+      sha256: c595dc57196b6910e70753aa9558667ba105643932380ffd56882e3fa288d054
+      url: "https://pub.dev"
+    source: hosted
     version: "3.2.2"
   json_annotation:
     dependency: transitive
