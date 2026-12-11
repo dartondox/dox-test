@@ -45,6 +45,12 @@ abstract class AppEnv {
   /// checks the app without it.
   bool get telescopeEnabled => false;
 
+  /// keep only problems and monitored tags, like in production
+  bool get telescopeProblemsOnly => false;
+
+  /// how long entries wait in memory before they are written
+  int get telescopeFlushMs => 1000;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.
