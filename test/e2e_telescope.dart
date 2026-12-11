@@ -217,6 +217,89 @@ void _telescopeGroup(bool groups) {
       expect(page.body, isNot(contains('tel-pass-$run')));
     });
 
+    test('a dispatched job shows up with its queries and its model', () async {
+      http.Response res = await app.get('/tel/dispatch?run=$run');
+      expect(res.statusCode, 200, reason: res.body);
+      // the worker is another process: it records into the same table
+      ProcessResult worker = await Process.run(
+        'dart',
+        <String>[
+          'run',
+          'bin/queue.dart',
+          'work',
+          '--queue=telescope',
+          '--stop-when-empty',
+        ],
+        environment: <String, String>{'TELESCOPE_ENABLED': 'true'},
+      ).timeout(Duration(minutes: 3));
+      expect(worker.exitCode, 0, reason: '${worker.stdout}${worker.stderr}');
+      List<Map<String, dynamic>> jobs = await _entries(
+        'jobs',
+        'tel-$run',
+        count: 2,
+      );
+      expect(
+        jobs.map((Map<String, dynamic> j) => _content(j)['status']),
+        <String>['pending', 'processed'],
+        reason: '${worker.stdout}${worker.stderr}',
+      );
+      Map<String, dynamic> pending = _content(jobs.first);
+      expect(pending['name'], 'RecordStep');
+      expect(pending['queue'], 'telescope');
+      expect(pending['data'], containsPair('step', 'tel-$run'));
+      // pending: in the batch of the request that pushed it
+      List<Map<String, dynamic>> request = await _batch(
+        '${jobs.first['batch_id']}',
+        'requests',
+      );
+      expect(_content(request.single)['uri'], '/tel/dispatch?run=$run');
+      // processed: a batch of its own, with the queries of the job
+      String batch = '${jobs.last['batch_id']}';
+      List<Map<String, dynamic>> queries = await _batch(batch, 'queries');
+      expect(
+        queries.map((Map<String, dynamic> q) => _content(q)['sql']),
+        contains(contains('INSERT INTO "tags"')),
+      );
+      List<Map<String, dynamic>> models = await _batch(batch, 'models');
+      expect(_content(models.single)['model'], 'Tag');
+      expect(_content(models.single)['action'], 'created');
+      http.Response page = await app.get(
+        '/telescope/jobs/${jobs.last['uuid']}',
+      );
+      expect(page.statusCode, 200);
+      expect(page.body, contains('Queries ('));
+      expect(page.body, contains('Models (1)'));
+    });
+
+    test('models, cache and mail of a request', () async {
+      http.Response res = await app.get('/tel/watch?run=$run');
+      expect(res.statusCode, 200, reason: res.body);
+      List<Map<String, dynamic>> req = await _entries(
+        'requests',
+        '/tel/watch?run=$run',
+      );
+      String batch = '${req.single['batch_id']}';
+      List<Map<String, dynamic>> models = await _batch(batch, 'models');
+      expect(
+        _content(models.single)['changes'],
+        containsPair('name', 'watch-$run'),
+      );
+      List<Map<String, dynamic>> cache = await _batch(batch, 'cache');
+      expect(
+        cache.map((Map<String, dynamic> e) => _content(e)['type']),
+        containsAll(<String>['set', 'hit']),
+      );
+      List<Map<String, dynamic>> mail = await _batch(batch, 'mail');
+      expect(_content(mail.single)['to'], 'tel-$run@x.com');
+      http.Response page = await app.get(
+        '/telescope/mail/${mail.single['uuid']}',
+      );
+      expect(page.statusCode, 200);
+      expect(page.body, contains('<iframe sandbox=""'));
+      expect(page.body, contains('srcdoc="&lt;p&gt;Hello &lt;script&gt;'));
+      expect(page.body, isNot(contains('<script')));
+    });
+
     test('the dashboard does not record itself', () async {
       (await app.get('/telescope/requests')).statusCode;
       await Future<void>.delayed(Duration(milliseconds: 1500));

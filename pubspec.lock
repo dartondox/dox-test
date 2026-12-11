@@ -272,12 +272,11 @@ packages:
     source: path
     version: "0.0.5"
   dox_http_client:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: dox_http_client
-      sha256: "2b1c0c41164bf5f3d75663f30414138aa6ccd092cae80d05e8b9fdfc31ff5d5d"
-      url: "https://pub.dev"
-    source: hosted
+      path: "../dox-http-native/packages/dox-http-client"
+      relative: true
+    source: path
     version: "0.0.6"
   dox_http_native:
     dependency: "direct overridden"

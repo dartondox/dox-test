@@ -1,5 +1,8 @@
 import 'package:dox_core/dox_core.dart';
+import 'package:dox_mailer/dox_mailer.dart';
 import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
+import 'package:dox_test/app/jobs/record_step.job.dart';
+import 'package:dox_test/app/models/tag/tag.model.dart';
 
 /// Routes for test/e2e_telescope.dart: what dox_telescope must record.
 class TelescopeTestRouter extends Router {
@@ -10,6 +13,32 @@ class TelescopeTestRouter extends Router {
   void register() {
     Route.get('boom', boom);
     Route.post('login', login);
+    Route.get('dispatch', dispatch);
+    Route.get('watch', watch);
+  }
+
+  /// pushes a job on the `telescope` queue; the test runs a worker for it
+  Future<String> dispatch(DoxRequest req) {
+    return RecordStep(step: 'tel-${req.input('run')}')
+        .dispatch(queue: 'telescope');
+  }
+
+  /// a model write, cache calls and an email (log mailer), for the
+  /// watchers of dox_telescope
+  Future<String> watch(DoxRequest req) async {
+    String run = '${req.input('run')}';
+    Tag tag = Tag()..name = 'watch-$run';
+    await tag.save();
+    await Cache().put('tel-$run', <String, String>{'run': run});
+    await Cache().get('tel-$run');
+    await Mail.mailer('log').send(
+      Message(
+        to: <Address>[Address('tel-$run@x.com')],
+        subject: 'Telescope $run',
+        html: '<p>Hello <script>alert(1)</script></p>',
+      ),
+    );
+    return 'watched';
   }
 
   /// two queries, then an error: one request with two queries and one
