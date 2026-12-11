@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
 import 'package:http/http.dart' as http;
+import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
 import 'e2e_310_core.dart' show PortApi;
@@ -20,6 +21,53 @@ void telescopeTests(Api api) {
     _telescopeGroup(groups);
   }
   _productionLike();
+  _errorBatches();
+}
+
+/// A server whose batch filter keeps only the batches with an error.
+void _errorBatches() {
+  _TelescopeApp app = _TelescopeApp(
+    false,
+    env: <String, String>{'TELESCOPE_ERROR_BATCHES': 'true'},
+  );
+  String run = 'b${DateTime.now().microsecondsSinceEpoch}';
+
+  group('telescope, batch filter |', () {
+    setUpAll(app.start);
+    tearDownAll(app.stop);
+
+    test('a slow failing request keeps its query, also when a fast one '
+        'ends first', () async {
+      String since = await _lastSequence();
+      Future<http.Response> slow = app.get('/tel/slow-fail?run=$run-slow');
+      await Future<void>.delayed(Duration(milliseconds: 50));
+      expect((await app.get('/tel/boom?run=$run-fast')).statusCode, 500);
+      expect((await app.get('/ping')).statusCode, 200);
+      expect((await slow).statusCode, 500);
+      List<Map<String, dynamic>> req = await _entries(
+        'requests',
+        'run=$run-slow',
+      );
+      expect(req, hasLength(1));
+      List<Map<String, dynamic>> queries = await _batch(
+        '${req.single['batch_id']}',
+        'queries',
+      );
+      expect(
+        queries.map((Map<String, dynamic> q) => _content(q)['sql']),
+        contains(contains('"users"')),
+      );
+      expect(await _entries('requests', 'run=$run-fast'), hasLength(1));
+      // the batch with no error is dropped
+      await Future<void>.delayed(Duration(milliseconds: 2500));
+      List<Map<String, dynamic>> pings =
+          await QueryBuilder.table('telescope_entries')
+              .where('sequence', '>', since)
+              .where('content', 'like', '%"uri":"/ping"%')
+              .get();
+      expect(pings, isEmpty);
+    });
+  });
 }
 
 /// A server with the filter of production (only problems) and a flush
@@ -55,6 +103,8 @@ void _productionLike() {
         body: 'tag=run:$run-keep',
       );
       expect(monitor.statusCode, 303, reason: monitor.body);
+      // the other isolates read the monitored tags within 2 s
+      await Future<void>.delayed(Duration(milliseconds: 2500));
       expect((await app.get('/tel/watch?run=$run-keep')).statusCode, 200);
       expect((await app.get('/tel/watch?run=$run-drop')).statusCode, 200);
       expect((await app.get('/tel/boom?run=$run-boom')).statusCode, 500);
@@ -419,14 +469,47 @@ void _telescopeGroup(bool groups) {
         expect(_content(row)['key'], 'session:********');
         expect(_content(row)['value'], isNull);
       }
+      // every isolate flushes within its interval (1 s): wait two
+      await Future<void>.delayed(Duration(milliseconds: 2500));
+      // the real session ids, from Redis
+      Redis redis = Redis(RedisOptions(port: 6459));
+      List<String> ids = <String>[
+        for (Object? key in await redis.keys('*session:*') as List<Object?>)
+          '$key'.split('session:').last,
+      ];
+      await redis.disconnect();
+      expect(ids, isNotEmpty);
       List<Map<String, dynamic>> all = await QueryBuilder.table(
         'telescope_entries',
       ).where('sequence', '>', since).get();
       String text = all
           .map((Map<String, dynamic> r) => '${r['content']}')
           .join();
+      for (String id in ids) {
+        expect(text, isNot(contains(id)));
+      }
       expect(text, isNot(contains(cookie.substring(cookie.indexOf('=') + 1))));
       expect(RegExp(r'session:[^*]').hasMatch(text), isFalse);
+      // the Redis commands on a session key: the key masked, no value
+      List<Map<String, dynamic>> redisRows = <Map<String, dynamic>>[
+        for (Map<String, dynamic> r in all)
+          if (r['type'] == 'redis' && '${r['content']}'.contains('session:')) r,
+      ];
+      expect(redisRows, isNotEmpty);
+      for (Map<String, dynamic> row in redisRows) {
+        String command = '${_content(row)['command']}';
+        // after the name: only masked keys and masked values
+        for (String part in command.split(' ').skip(1)) {
+          expect(part, endsWith('********'), reason: command);
+        }
+      }
+      // the session data is in no cache and no Redis entry (the request
+      // entry shows the session on purpose, with its hidden fields)
+      for (Map<String, dynamic> r in all) {
+        if (r['type'] == 'cache' || r['type'] == 'redis') {
+          expect('${r['content']}', isNot(contains('e32x_count')));
+        }
+      }
     });
 
     test('the dashboard does not record itself', () async {
@@ -437,6 +520,9 @@ void _telescopeGroup(bool groups) {
       // dashboard's rows would be there too
       (await app.get('/tel/boom?run=$run-control')).statusCode;
       expect(await _entries('requests', 'run=$run-control'), hasLength(1));
+      // the dashboard may have run on another isolate, with its own 1 s
+      // flush timer: wait more than two intervals
+      await Future<void>.delayed(Duration(milliseconds: 2500));
       List<Map<String, dynamic>> newer = await QueryBuilder.table(
         'telescope_entries',
       ).where('sequence', '>', since).get();

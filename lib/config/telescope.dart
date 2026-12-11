@@ -10,6 +10,7 @@ TelescopeConfig telescopeConfig = TelescopeConfig(
   authorize: canSeeTelescope,
   filter: env.telescopeProblemsOnly ? TelescopeConfig.onlyProblems : null,
   tag: runTag,
+  filterBatch: env.telescopeErrorBatches ? hasException : null,
   flushInterval: Duration(milliseconds: env.telescopeFlushMs),
 );
 
@@ -25,3 +26,7 @@ List<String> runTag(IncomingEntry entry) {
 /// only on the machine of the developer
 bool canSeeTelescope(DoxRequest req) =>
     env.appEnv == 'development' && req.ip() == '127.0.0.1';
+
+/// true when one entry of the batch is an exception
+bool hasException(List<IncomingEntry> batch) =>
+    batch.any((IncomingEntry e) => e.type == EntryType.exception);

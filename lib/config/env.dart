@@ -51,6 +51,9 @@ abstract class AppEnv {
   /// how long entries wait in memory before they are written
   int get telescopeFlushMs => 1000;
 
+  /// keep only the requests, jobs and tasks that had an exception
+  bool get telescopeErrorBatches => false;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.

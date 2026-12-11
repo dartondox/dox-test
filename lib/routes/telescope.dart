@@ -15,6 +15,7 @@ class TelescopeTestRouter extends Router {
     Route.post('login', login);
     Route.get('dispatch', dispatch);
     Route.get('watch', watch);
+    Route.get('slow-fail', slowFail);
   }
 
   /// pushes a job on the `telescope` queue; the test runs a worker for it
@@ -47,6 +48,13 @@ class TelescopeTestRouter extends Router {
     await QueryBuilder.table('users').where('email', 'nobody@x.com').get();
     await QueryBuilder.table('posts').where('id', 0).count();
     throw StateError('telescope boom ${req.input('run')}');
+  }
+
+  /// a query, 300 ms, then an error: a long batch for the batch filter
+  Future<String> slowFail(DoxRequest req) async {
+    await QueryBuilder.table('users').where('email', 'slow@x.com').get();
+    await Future<void>.delayed(Duration(milliseconds: 300));
+    throw StateError('slow ${req.input('run')}');
   }
 
   /// echoes the input: the password must be hidden on the dashboard
