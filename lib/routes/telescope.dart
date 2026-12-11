@@ -28,7 +28,7 @@ class TelescopeTestRouter extends Router {
   /// watchers of dox_telescope
   Future<String> watch(DoxRequest req) async {
     String run = '${req.input('run')}';
-    Tag tag = Tag()..name = 'watch-$run';
+    Tag tag = Tag()..name = 'watch-$run-${req.input('n') ?? 0}';
     await tag.save();
     await Cache().put('tel-$run', <String, String>{'run': run});
     await Cache().get('tel-$run');

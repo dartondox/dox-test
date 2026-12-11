@@ -28,7 +28,11 @@ void telescopeTests(Api api) {
 void _errorBatches() {
   _TelescopeApp app = _TelescopeApp(
     false,
-    env: <String, String>{'TELESCOPE_ERROR_BATCHES': 'true'},
+    // one isolate: the slow and the fast request share one recorder
+    env: <String, String>{
+      'TELESCOPE_ERROR_BATCHES': 'true',
+      'APP_TOTAL_ISOLATE': '1',
+    },
   );
   String run = 'b${DateTime.now().microsecondsSinceEpoch}';
 
@@ -105,15 +109,33 @@ void _productionLike() {
       expect(monitor.statusCode, 303, reason: monitor.body);
       // the other isolates read the monitored tags within 2 s
       await Future<void>.delayed(Duration(milliseconds: 2500));
-      expect((await app.get('/tel/watch?run=$run-keep')).statusCode, 200);
-      expect((await app.get('/tel/watch?run=$run-drop')).statusCode, 200);
-      expect((await app.get('/tel/boom?run=$run-boom')).statusCode, 500);
+      // many requests, each on a new connection: every isolate gets some
+      for (int i = 0; i < 12; i++) {
+        expect(
+          (await app.get('/tel/watch?run=$run-keep&n=$i')).statusCode,
+          200,
+        );
+        expect(
+          (await app.get('/tel/watch?run=$run-drop&n=$i')).statusCode,
+          200,
+        );
+        expect((await app.get('/tel/boom?run=$run-boom')).statusCode, 500);
+      }
       // nothing is written before the shutdown
       expect(await _count('run=$run-'), 0);
       // a normal stop (SIGTERM): the provider writes what waits
       await app.stop();
       expect(await _count('run=$run-keep'), greaterThan(0));
       expect(await _count('run=$run-boom'), greaterThan(0));
+      // the rows written at the shutdown come from more than one isolate,
+      // so the isolates that got a drop request wrote too
+      List<Map<String, dynamic>> written = await QueryBuilder.table(
+        'telescope_entries',
+      ).where('type', 'requests').where('content', 'like', '%run=$run-%').get();
+      Set<Object?> isolates = <Object?>{
+        for (Map<String, dynamic> r in written) _content(r)['isolate'],
+      };
+      expect(isolates.length, greaterThan(1), reason: '$isolates');
       expect(await _count('run=$run-drop'), 0);
     });
   });
@@ -406,7 +428,7 @@ void _telescopeGroup(bool groups) {
       List<Map<String, dynamic>> models = await _batch(batch, 'models');
       expect(
         _content(models.single)['changes'],
-        containsPair('name', 'watch-$run'),
+        containsPair('name', 'watch-$run-0'),
       );
       List<Map<String, dynamic>> cache = await _batch(batch, 'cache');
       expect(
