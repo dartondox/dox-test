@@ -109,18 +109,22 @@ void _productionLike() {
       expect(monitor.statusCode, 303, reason: monitor.body);
       // the other isolates read the monitored tags within 2 s
       await Future<void>.delayed(Duration(milliseconds: 2500));
-      // many requests, each on a new connection: every isolate gets some
-      for (int i = 0; i < 12; i++) {
-        expect(
-          (await app.get('/tel/watch?run=$run-keep&n=$i')).statusCode,
-          200,
-        );
+      // many requests, each on a new connection. Which isolate accepts
+      // a connection is up to the kernel (all can land on one, seen on
+      // macOS), so go on until two isolates answered a kept request, at
+      // most 60 rounds
+      Set<String> answered = <String>{};
+      for (int i = 0; i < 60 && (i < 12 || answered.length < 2); i++) {
+        http.Response keep = await app.get('/tel/watch?run=$run-keep&n=$i');
+        expect(keep.statusCode, 200);
+        answered.add(keep.body);
         expect(
           (await app.get('/tel/watch?run=$run-drop&n=$i')).statusCode,
           200,
         );
         expect((await app.get('/tel/boom?run=$run-boom')).statusCode, 500);
       }
+      expect(answered.length, greaterThan(1), reason: '$answered');
       // nothing is written before the shutdown
       expect(await _count('run=$run-'), 0);
       // a normal stop (SIGTERM): the provider writes what waits
@@ -159,6 +163,7 @@ class _TelescopeApp {
   /// more env keys of the server
   final Map<String, String> env;
   late PortApi child;
+  int port = 0;
   Process? server;
   final StringBuffer log = StringBuffer();
 
@@ -166,6 +171,7 @@ class _TelescopeApp {
     ServerSocket free = await ServerSocket.bind('127.0.0.1', 0);
     int port = free.port;
     await free.close();
+    this.port = port;
     child = PortApi(port);
     Process proc = await Process.start(
       'dart',
@@ -261,6 +267,26 @@ void _telescopeGroup(bool groups) {
     setUpAll(app.start);
     tearDownAll(app.stop);
 
+    test('the server log has one line with the dashboard address', () async {
+      // the line comes right after the "Server started" line
+      for (int i = 0; i < 50 && !'${app.log}'.contains('Telescope: '); i++) {
+        await Future<void>.delayed(Duration(milliseconds: 100));
+      }
+      List<String> lines = <String>[
+        for (String l in '${app.log}'.split('\n'))
+          if (l.contains('Telescope: http')) l,
+      ];
+      expect(lines, hasLength(1), reason: '${app.log}');
+      expect(
+        lines.single,
+        contains('Telescope: http://127.0.0.1:${app.port}/telescope'),
+      );
+      expect(
+        RegExp('Server started at').allMatches('${app.log}'),
+        hasLength(1),
+      );
+    });
+
     test('a route with two queries and an error: one request, two queries '
         'and the exception, on every isolate', () async {
       // 9 requests on new connections: the isolates share them
@@ -313,8 +339,8 @@ void _telescopeGroup(bool groups) {
         '/telescope/requests/${first['uuid']}',
       );
       expect(detail.statusCode, 200);
-      expect(detail.body, contains('Queries (2)'));
-      expect(detail.body, contains('Exceptions (1)'));
+      expect(detail.body, contains('Queries<b class="n">2</b>'));
+      expect(detail.body, contains('Exceptions<b class="n">1</b>'));
       expect(detail.body, contains('telescope boom'));
       expect(detail.body, isNot(contains('<script')));
       String? dir = _htmlDir;
@@ -379,6 +405,8 @@ void _telescopeGroup(bool groups) {
         environment: <String, String>{'TELESCOPE_ENABLED': 'true'},
       ).timeout(Duration(minutes: 3));
       expect(worker.exitCode, 0, reason: '${worker.stdout}${worker.stderr}');
+      // a worker is no web server: no dashboard line
+      expect('${worker.stdout}', isNot(contains('Telescope: http')));
       List<Map<String, dynamic>> jobs = await _entries(
         'jobs',
         'tel-$run',
@@ -413,8 +441,8 @@ void _telescopeGroup(bool groups) {
         '/telescope/jobs/${jobs.last['uuid']}',
       );
       expect(page.statusCode, 200);
-      expect(page.body, contains('Queries ('));
-      expect(page.body, contains('Models (1)'));
+      expect(page.body, contains('Queries<b class="n">'));
+      expect(page.body, contains('Models<b class="n">1</b>'));
     });
 
     test('models, cache and mail of a request', () async {
@@ -447,19 +475,27 @@ void _telescopeGroup(bool groups) {
     });
 
     test('more than one isolate records, in the mode of this run', () async {
-      // one request after the other, each on a new connection
-      for (int i = 0; i < 24; i++) {
-        expect((await app.get('/tel/boom?run=$run-iso$i')).statusCode, 500);
+      // one request after the other, each on a new connection. Which
+      // isolate accepts a connection is up to the kernel: 24 in a row can
+      // all land on one (seen on macOS with isolateGroups off). So send
+      // rounds of 24 until two isolates answered, at most 10 rounds.
+      List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
+      Set<Object?> isolates = <Object?>{};
+      int sent = 0;
+      for (int round = 0; round < 10 && isolates.length < 2; round++) {
+        for (int i = 0; i < 24; i++, sent++) {
+          expect(
+            (await app.get('/tel/boom?run=$run-iso$sent')).statusCode,
+            500,
+          );
+        }
+        rows = await _entries('requests', 'run=$run-iso', count: sent);
+        expect(rows, hasLength(sent));
+        isolates = <Object?>{
+          for (Map<String, dynamic> r in rows) _content(r)['isolate'],
+        };
       }
-      List<Map<String, dynamic>> rows = await _entries(
-        'requests',
-        'run=$run-iso',
-        count: 24,
-      );
-      Set<Object?> isolates = <Object?>{
-        for (Map<String, dynamic> r in rows) _content(r)['isolate'],
-      };
-      expect(isolates.length, greaterThan(1), reason: '$isolates');
+      expect(isolates.length, greaterThan(1), reason: '$isolates after $sent');
       // an isolate of its own group knows its group identity; the
       // primary isolate has none
       bool anyGroup = rows.any(
