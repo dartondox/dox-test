@@ -301,10 +301,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_http_server
-      sha256: fa3d8e388a7a0a0a7e5f1b0e6f36c5ce96fc061b01c05d586725b5a98254c340
+      sha256: "775c4b5c18c7cb077b2f9df2559cf8a0fc1e7d13126cbe9b57c41190221a53d3"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.5"
+    version: "0.0.6"
   dox_inertia:
     dependency: "direct main"
     description:
