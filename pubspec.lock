@@ -437,10 +437,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_telescope
-      sha256: "19ee47aa9ce0e9cedc10c9c3db0daf513f997dc5353808636efad68efdcdcbd4"
+      sha256: "67a8d42c05b981b87c46f6e403f4231f17fa37bf49cd0e1bd6802aff3bcde4c1"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.1"
+    version: "0.0.2"
   dox_validation:
     dependency: transitive
     description:
