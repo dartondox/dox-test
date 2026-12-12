@@ -2,11 +2,11 @@ import 'package:dox_otel/dox_otel.dart';
 import 'package:dox_test/config/env.dart';
 
 /// dox_otel: on with OTEL_ENABLED=true. It sends the traces to
-/// OTEL_ENDPOINT (an OpenTelemetry Collector). The health check makes
+/// OTEL_EXPORTER_OTLP_ENDPOINT (an OpenTelemetry Collector). The health check makes
 /// no trace.
 OtelConfig otelConfig = OtelConfig(
   enabled: env.otelEnabled,
-  endpoint: env.otelEndpoint,
+  endpoint: env.otelExporterOtlpEndpoint,
   serviceName: env.appName,
   sampleRatio: env.otelSampleRatio,
   ignorePaths: <String>['/ping'],

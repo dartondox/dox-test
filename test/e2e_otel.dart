@@ -212,7 +212,7 @@ class _OtelApp {
 
 Map<String, String> _otelEnv(String endpoint) => <String, String>{
   'OTEL_ENABLED': 'true',
-  'OTEL_ENDPOINT': endpoint,
+  'OTEL_EXPORTER_OTLP_ENDPOINT': endpoint,
   // only a shutdown sends: the worker end and SIGTERM
   'OTEL_EXPORT_MS': '600000',
 };

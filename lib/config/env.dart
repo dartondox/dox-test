@@ -54,12 +54,13 @@ abstract class AppEnv {
   /// keep only the requests, jobs and tasks that had an exception
   bool get telescopeErrorBatches => false;
 
-  /// dox_otel sends OpenTelemetry traces to [otelEndpoint]. Off by
+  /// dox_otel sends OpenTelemetry traces to [otelExporterOtlpEndpoint]. Off by
   /// default: the main e2e run checks the app without it.
   bool get otelEnabled => false;
 
-  /// the base URL of the OTLP/HTTP receiver (`/v1/traces` is added)
-  String get otelEndpoint => 'http://127.0.0.1:4318';
+  /// the base URL of the OTLP/HTTP receiver (`/v1/traces` is added),
+  /// the key of dox_otel and of the OpenTelemetry SDKs
+  String get otelExporterOtlpEndpoint => 'http://127.0.0.1:4318';
 
   /// the part of the new traces that is sampled, 0 to 1
   double get otelSampleRatio => 1.0;
