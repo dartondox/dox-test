@@ -313,8 +313,8 @@ void _telescopeGroup(bool groups) {
         '/telescope/requests/${first['uuid']}',
       );
       expect(detail.statusCode, 200);
-      expect(detail.body, contains('Queries (2)'));
-      expect(detail.body, contains('Exceptions (1)'));
+      expect(detail.body, contains('Queries<b class="n">2</b>'));
+      expect(detail.body, contains('Exceptions<b class="n">1</b>'));
       expect(detail.body, contains('telescope boom'));
       expect(detail.body, isNot(contains('<script')));
       String? dir = _htmlDir;
@@ -413,8 +413,8 @@ void _telescopeGroup(bool groups) {
         '/telescope/jobs/${jobs.last['uuid']}',
       );
       expect(page.statusCode, 200);
-      expect(page.body, contains('Queries ('));
-      expect(page.body, contains('Models (1)'));
+      expect(page.body, contains('Queries<b class="n">'));
+      expect(page.body, contains('Models<b class="n">1</b>'));
     });
 
     test('models, cache and mail of a request', () async {
