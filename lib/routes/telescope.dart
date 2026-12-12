@@ -69,7 +69,8 @@ class TelescopeTestRouter extends Router {
     String run = '${req.input('run')}';
     await QueryBuilder.table('users').limit(5).get();
     // N+1: one query for each id
-    for (int id = 1; id <= 6; id++) {
+    int runs = int.tryParse('${req.input('n') ?? ''}') ?? 6;
+    for (int id = 1; id <= runs.clamp(1, 200); id++) {
       await QueryBuilder.table('posts').where('id', id).count();
     }
     Cache redis = Cache().store('redis');
