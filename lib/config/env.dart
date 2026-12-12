@@ -40,6 +40,20 @@ abstract class AppEnv {
 
   bool get logRequests => false;
 
+  /// dox_telescope records the requests, queries, exceptions and jobs,
+  /// and shows them at /telescope. Off by default: the main e2e run
+  /// checks the app without it.
+  bool get telescopeEnabled => false;
+
+  /// keep only problems and monitored tags, like in production
+  bool get telescopeProblemsOnly => false;
+
+  /// how long entries wait in memory before they are written
+  int get telescopeFlushMs => 1000;
+
+  /// keep only the requests, jobs and tasks that had an exception
+  bool get telescopeErrorBatches => false;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.

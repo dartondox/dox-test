@@ -20,6 +20,8 @@ dependency_overrides:
     path: ../dox-graphql/packages/dox-graphql-orm
   dox_grpc:
     path: ../dox-grpc
+  dox_http_client:
+    path: ../dox-http-native/packages/dox-http-client
   dox_http_native:
     path: ../dox-http-native/packages/dox-http-native
   dox_inertia:
@@ -52,6 +54,8 @@ dependency_overrides:
     path: ../dox-socketio
   dox_storage:
     path: ../dox-storage
+  dox_telescope:
+    path: ../dox-telescope
   dox_validation:
     path: ../dox-validation
   dox_view:
