@@ -447,19 +447,27 @@ void _telescopeGroup(bool groups) {
     });
 
     test('more than one isolate records, in the mode of this run', () async {
-      // one request after the other, each on a new connection
-      for (int i = 0; i < 24; i++) {
-        expect((await app.get('/tel/boom?run=$run-iso$i')).statusCode, 500);
+      // one request after the other, each on a new connection. Which
+      // isolate accepts a connection is up to the kernel: 24 in a row can
+      // all land on one (seen on macOS with isolateGroups off). So send
+      // rounds of 24 until two isolates answered, at most 10 rounds.
+      List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
+      Set<Object?> isolates = <Object?>{};
+      int sent = 0;
+      for (int round = 0; round < 10 && isolates.length < 2; round++) {
+        for (int i = 0; i < 24; i++, sent++) {
+          expect(
+            (await app.get('/tel/boom?run=$run-iso$sent')).statusCode,
+            500,
+          );
+        }
+        rows = await _entries('requests', 'run=$run-iso', count: sent);
+        expect(rows, hasLength(sent));
+        isolates = <Object?>{
+          for (Map<String, dynamic> r in rows) _content(r)['isolate'],
+        };
       }
-      List<Map<String, dynamic>> rows = await _entries(
-        'requests',
-        'run=$run-iso',
-        count: 24,
-      );
-      Set<Object?> isolates = <Object?>{
-        for (Map<String, dynamic> r in rows) _content(r)['isolate'],
-      };
-      expect(isolates.length, greaterThan(1), reason: '$isolates');
+      expect(isolates.length, greaterThan(1), reason: '$isolates after $sent');
       // an isolate of its own group knows its group identity; the
       // primary isolate has none
       bool anyGroup = rows.any(

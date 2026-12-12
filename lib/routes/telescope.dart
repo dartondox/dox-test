@@ -1,4 +1,7 @@
 import 'package:dox_core/dox_core.dart';
+import 'package:dox_http_client/dox_http_client.dart';
+import 'package:dox_view/dox_view.dart';
+import 'package:dox_test/config/env.dart';
 import 'package:dox_mailer/dox_mailer.dart';
 import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
 import 'package:dox_test/app/jobs/record_step.job.dart';
@@ -16,6 +19,7 @@ class TelescopeTestRouter extends Router {
     Route.get('dispatch', dispatch);
     Route.get('watch', watch);
     Route.get('slow-fail', slowFail);
+    Route.get('trace', trace);
   }
 
   /// pushes a job on the `telescope` queue; the test runs a worker for it
@@ -55,6 +59,33 @@ class TelescopeTestRouter extends Router {
     await QueryBuilder.table('users').where('email', 'slow@x.com').get();
     await Future<void>.delayed(Duration(milliseconds: 300));
     throw StateError('slow ${req.input('run')}');
+  }
+
+  /// a request that does a bit of everything, for the timeline of
+  /// dox_telescope: queries with an N+1 loop, a cache miss and a put on
+  /// Redis, an HTTP call, a log line, a view and a dispatched job
+  Future<String> trace(DoxRequest req) async {
+    String run = '${req.input('run')}';
+    await QueryBuilder.table('users').limit(5).get();
+    // N+1: one query for each id
+    for (int id = 1; id <= 6; id++) {
+      await QueryBuilder.table('posts').where('id', id).count();
+    }
+    Cache redis = Cache().store('redis');
+    if (await redis.get('trace-$run') == null) {
+      await redis.put('trace-$run', 'warm', duration: Duration(minutes: 5));
+    }
+    DoxHttpClient client = DoxHttpClient();
+    try {
+      await client.get(Uri.parse('http://127.0.0.1:${env.appPort}/plain-view'));
+    } finally {
+      client.close();
+    }
+    Logger.info('trace $run: rendered the summary');
+    View.render('core/plain', <String, dynamic>{'who': run});
+    await QueryBuilder.table('tags').where('name', 'trace-$run').get();
+    await RecordStep(step: 'trace-$run').dispatch(queue: 'telescope');
+    return 'traced';
   }
 
   /// echoes the input: the password must be hidden on the dashboard

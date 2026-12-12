@@ -20,6 +20,7 @@ dependencies:
   dox_scheduler: ^3.0.0
   dox_inertia: ^3.0.0
   dox_view: ^3.0.0
+  dox_http_client: ^0.0.6
   dox_mailer: ^3.0.0
   dox_pdf_me: 0.0.2
   dox_grpc: ^0.0.1
