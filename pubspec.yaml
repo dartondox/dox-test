@@ -11,7 +11,7 @@ dependencies:
   dox_migration: ^3.0.0
   dox_auth: ^3.0.0
   dox_permission: ^0.0.1
-  dox_telescope: ^0.0.1
+  dox_telescope: ^0.0.2
   dox_socketio: ^3.0.0
   dox_storage: ^3.0.0
   dox_queue: ^3.0.0
