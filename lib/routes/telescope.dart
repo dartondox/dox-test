@@ -43,7 +43,8 @@ class TelescopeTestRouter extends Router {
         html: '<p>Hello <script>alert(1)</script></p>',
       ),
     );
-    return 'watched';
+    // the isolate: a test sends requests until two isolates answered
+    return 'watched ${Dox().isolateId}';
   }
 
   /// two queries, then an error: one request with two queries and one
