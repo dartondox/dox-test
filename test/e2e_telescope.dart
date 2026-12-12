@@ -277,7 +277,10 @@ void _telescopeGroup(bool groups) {
           if (l.contains('Telescope: http')) l,
       ];
       expect(lines, hasLength(1), reason: '${app.log}');
-      expect(lines.single, contains(':${app.port}/telescope'));
+      expect(
+        lines.single,
+        contains('Telescope: http://127.0.0.1:${app.port}/telescope'),
+      );
       expect(
         RegExp('Server started at').allMatches('${app.log}'),
         hasLength(1),
