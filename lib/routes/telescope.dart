@@ -77,10 +77,28 @@ class TelescopeTestRouter extends Router {
     }
     DoxHttpClient client = DoxHttpClient();
     try {
-      await client.get(Uri.parse('http://127.0.0.1:${env.appPort}/plain-view'));
+      await client.get(
+        Uri.parse('http://127.0.0.1:${env.appPort}/core/plain-view'),
+      );
     } finally {
       client.close();
     }
+    // an HTTP call that fails: nothing listens on port 9
+    DoxHttpClient broken = DoxHttpClient(timeout: Duration(seconds: 1));
+    try {
+      await broken.get(Uri.parse('http://127.0.0.1:9/down'));
+    } catch (error) {
+      Logger.danger('trace $run: the stock service is down', <String, String>{
+        'error': '$error',
+      });
+    } finally {
+      broken.close();
+    }
+    // a slow query (over the 100 ms of the query watcher)
+    await QueryBuilder.table('users')
+        .whereRaw('(SELECT 1 FROM pg_sleep(0.12)) = 1')
+        .limit(1)
+        .get();
     Logger.info('trace $run: rendered the summary');
     View.render('core/plain', <String, dynamic>{'who': run});
     await QueryBuilder.table('tags').where('name', 'trace-$run').get();
