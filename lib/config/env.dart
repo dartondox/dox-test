@@ -71,6 +71,16 @@ abstract class AppEnv {
   /// http/protobuf (default) or http/json
   String? get otelExporterOtlpProtocol;
 
+  /// dox_sentry sends errors, logs and traces to Sentry. Off until a DSN is set
+  /// (or with SENTRY_ENABLED=false). The main e2e run checks the app without it.
+  String? get sentryDsn;
+
+  /// false turns dox_sentry off, also with a DSN
+  bool get sentryEnabled => true;
+
+  /// the part of the requests, jobs and tasks that make a transaction, 0 to 1
+  double get sentryTracesSampleRate => 0;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.

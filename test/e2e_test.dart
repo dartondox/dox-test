@@ -40,6 +40,7 @@ import 'e2e_33_graphql.dart';
 import 'e2e_pdfme.dart';
 import 'e2e_permission.dart';
 import 'e2e_otel.dart';
+import 'e2e_sentry.dart';
 import 'e2e_telescope.dart';
 
 /// End to end checks. Starts the real server on a fresh database,
@@ -2017,6 +2018,12 @@ void main() {
   /// Collector in Docker, 3 isolates with isolateGroups off and on
   /// (test/e2e_otel.dart).
   otelTests(api);
+
+  /// dox_sentry in a real app: errors, logs and traces of requests, queries,
+  /// a call between two instances and a job of a real worker, sent to a fake
+  /// Sentry ingest, 3 isolates with isolateGroups off and on
+  /// (test/e2e_sentry.dart).
+  sentryTests(api);
 }
 
 Future<Profile?> profileOf(int userId) async {

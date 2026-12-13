@@ -56,6 +56,8 @@ dependency_overrides:
     path: ../dox-storage
   dox_otel:
     path: ../dox-otel
+  dox_sentry:
+    path: ../dox-sentry
   dox_telescope:
     path: ../dox-telescope
   dox_validation:
