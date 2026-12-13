@@ -105,9 +105,19 @@ service:
     File file = File('${dir.path}/out/traces.json');
     if (!file.existsSync()) return <Map<String, dynamic>>[];
     List<Map<String, dynamic>> out = <Map<String, dynamic>>[];
-    for (String line in file.readAsLinesSync()) {
+    List<String> lines = file.readAsLinesSync();
+    for (int i = 0; i < lines.length; i++) {
+      String line = lines[i];
       if (line.trim().isEmpty) continue;
-      Map<String, dynamic> body = jsonDecode(line) as Map<String, dynamic>;
+      Map<String, dynamic> body;
+      try {
+        body = jsonDecode(line) as Map<String, dynamic>;
+      } on FormatException {
+        // the collector may be in the middle of the last line: read it
+        // on the next call
+        if (i == lines.length - 1) continue;
+        rethrow;
+      }
       for (dynamic rs in body['resourceSpans'] as List<dynamic>) {
         for (dynamic ss in rs['scopeSpans'] as List<dynamic>) {
           for (dynamic s in ss['spans'] as List<dynamic>) {
