@@ -54,6 +54,23 @@ abstract class AppEnv {
   /// keep only the requests, jobs and tasks that had an exception
   bool get telescopeErrorBatches => false;
 
+  /// dox_otel sends OpenTelemetry traces to [otelExporterOtlpEndpoint]. Off by
+  /// default: the main e2e run checks the app without it.
+  bool get otelEnabled => false;
+
+  /// the base URL of the OTLP/HTTP receiver (`/v1/traces` is added),
+  /// the key of dox_otel and of the OpenTelemetry SDKs
+  String get otelExporterOtlpEndpoint => 'http://127.0.0.1:4318';
+
+  /// the part of the new traces that is sampled, 0 to 1
+  double get otelSampleRatio => 1.0;
+
+  /// how long finished spans wait in memory before they are sent
+  int get otelExportMs => 5000;
+
+  /// http/protobuf (default) or http/json
+  String? get otelExporterOtlpProtocol;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.

@@ -39,6 +39,7 @@ import 'e2e_33_mcp.dart';
 import 'e2e_33_graphql.dart';
 import 'e2e_pdfme.dart';
 import 'e2e_permission.dart';
+import 'e2e_otel.dart';
 import 'e2e_telescope.dart';
 
 /// End to end checks. Starts the real server on a fresh database,
@@ -2010,6 +2011,12 @@ void main() {
   /// jobs, 3 isolates with isolateGroups off and on
   /// (test/e2e_telescope.dart).
   telescopeTests(api);
+
+  /// dox_otel in a real app: traces of requests, queries, a call between
+  /// two instances and a job of a real worker, sent to an OpenTelemetry
+  /// Collector in Docker, 3 isolates with isolateGroups off and on
+  /// (test/e2e_otel.dart).
+  otelTests(api);
 }
 
 Future<Profile?> profileOf(int userId) async {
