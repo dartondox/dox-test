@@ -245,10 +245,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: "5f4b49cbaa790cc622b5d84e956abd3b6927b631ff3e6c42e782e706835538ba"
+      sha256: "0bced390b78f431a195b03aa7abd3c9cac1b98b9df5ff1c58d1b65bb17863505"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.16"
+    version: "3.2.17"
   dox_graphql:
     dependency: "direct main"
     description:
@@ -285,10 +285,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_http_client
-      sha256: "7066963924c19c5641efb8182ce9e87224d46d228b26c4b96cdacf95de29a2f4"
+      sha256: "23733a482b40890590f1c27e48550ccdd3297ac72b05758aa5b9cb43211f5540"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.7"
+    version: "0.0.8"
   dox_http_native:
     dependency: transitive
     description:
@@ -361,6 +361,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.7"
+  dox_otel:
+    dependency: "direct main"
+    description:
+      name: dox_otel
+      sha256: a57f2fb16aa9c90a4d2480f8d966f542c5c3312b0f7d5c100a6c14c6b16070b6
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.1"
   dox_pdf_lib:
     dependency: transitive
     description:
