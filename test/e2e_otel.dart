@@ -16,8 +16,10 @@ import 'e2e_test.dart' show Api;
 /// SIGTERM). e2e_test.dart calls it. Without Docker the group is
 /// skipped.
 void otelTests(Api api) {
-  for (bool groups in <bool>[false, true]) {
-    _otelGroup(groups);
+  for (String protocol in <String>['http/protobuf', 'http/json']) {
+    for (bool groups in <bool>[false, true]) {
+      _otelGroup(groups, protocol);
+    }
   }
 }
 
@@ -157,10 +159,11 @@ service:
 
 /// one app server process with dox_otel on
 class _OtelApp {
-  _OtelApp(this.groups, this.endpoint);
+  _OtelApp(this.groups, this.endpoint, this.protocol);
 
   final bool groups;
   final String endpoint;
+  final String protocol;
   int port = 0;
   Process? server;
   final StringBuffer log = StringBuffer();
@@ -179,7 +182,7 @@ class _OtelApp {
         'APP_URL': base,
         'APP_TOTAL_ISOLATE': '3',
         'APP_ISOLATE_GROUPS': '$groups',
-        ..._otelEnv(endpoint),
+        ..._otelEnv(endpoint, protocol),
       },
     );
     server = proc;
@@ -220,12 +223,14 @@ class _OtelApp {
       http.get(Uri.parse('$base$path'), headers: headers);
 }
 
-Map<String, String> _otelEnv(String endpoint) => <String, String>{
-  'OTEL_ENABLED': 'true',
-  'OTEL_EXPORTER_OTLP_ENDPOINT': endpoint,
-  // only a shutdown sends: the worker end and SIGTERM
-  'OTEL_EXPORT_MS': '600000',
-};
+Map<String, String> _otelEnv(String endpoint, String protocol) =>
+    <String, String>{
+      'OTEL_ENABLED': 'true',
+      'OTEL_EXPORTER_OTLP_PROTOCOL': protocol,
+      'OTEL_EXPORTER_OTLP_ENDPOINT': endpoint,
+      // only a shutdown sends: the worker end and SIGTERM
+      'OTEL_EXPORT_MS': '600000',
+    };
 
 /// the attributes of a span as key to plain value
 Map<String, dynamic> _attrs(Map<String, dynamic> span) => <String, dynamic>{
@@ -233,7 +238,7 @@ Map<String, dynamic> _attrs(Map<String, dynamic> span) => <String, dynamic>{
     a['key'] as String: (a['value'] as Map<String, dynamic>).values.single,
 };
 
-void _otelGroup(bool groups) {
+void _otelGroup(bool groups, String protocol) {
   OtelCollector collector = OtelCollector();
   late _OtelApp a;
   late _OtelApp b;
@@ -241,7 +246,7 @@ void _otelGroup(bool groups) {
   String run = 'o${groups ? 'g' : 'n'}${DateTime.now().microsecondsSinceEpoch}';
   bool docker = true;
 
-  group('otel, isolateGroups $groups |', () {
+  group('otel, $protocol, isolateGroups $groups |', () {
     setUpAll(() async {
       docker = await OtelCollector.dockerAvailable();
       if (!docker) return;
@@ -249,8 +254,8 @@ void _otelGroup(bool groups) {
       // the outgoing call of /otel/work goes here: no app, no span
       target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       target.listen((HttpRequest req) => req.response.close());
-      a = _OtelApp(groups, collector.endpoint);
-      b = _OtelApp(groups, collector.endpoint);
+      a = _OtelApp(groups, collector.endpoint, protocol);
+      b = _OtelApp(groups, collector.endpoint, protocol);
       await Future.wait(<Future<void>>[a.start(), b.start()]);
     });
 
@@ -304,7 +309,7 @@ void _otelGroup(bool groups) {
           '--queue=otel',
           '--stop-when-empty',
         ],
-        environment: _otelEnv(collector.endpoint),
+        environment: _otelEnv(collector.endpoint, protocol),
       ).timeout(Duration(minutes: 3));
       expect(worker.exitCode, 0, reason: '${worker.stdout}${worker.stderr}');
       // the worker sent its spans when it stopped
@@ -426,7 +431,7 @@ void _otelGroup(bool groups) {
       expect(_attrs(workSpan)['url.query'], contains('token=REDACTED'));
       // ignore: avoid_print
       print(
-        'otel, isolateGroups $groups: ${spans.length} spans; by kind '
+        'otel, $protocol, isolateGroups $groups: ${spans.length} spans; by kind '
         '${<int, int>{for (int k = 1; k <= 5; k++) k: spans.where((Map<String, dynamic> s) => s['kind'] == k).length}}',
       );
     }, timeout: const Timeout(Duration(minutes: 6)));

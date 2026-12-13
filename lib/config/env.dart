@@ -68,6 +68,9 @@ abstract class AppEnv {
   /// how long finished spans wait in memory before they are sent
   int get otelExportMs => 5000;
 
+  /// http/protobuf (default) or http/json
+  String? get otelExporterOtlpProtocol;
+
   String get logLevel => 'info';
 
   /// Bigger JSON bodies get 413. Small on purpose, so it is easy to try.

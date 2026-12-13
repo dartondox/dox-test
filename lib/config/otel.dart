@@ -11,4 +11,5 @@ OtelConfig otelConfig = OtelConfig(
   sampleRatio: env.otelSampleRatio,
   ignorePaths: <String>['/ping'],
   exportInterval: Duration(milliseconds: env.otelExportMs),
+  protocol: OtelConfig.protocolFrom(env.otelExporterOtlpProtocol),
 );
