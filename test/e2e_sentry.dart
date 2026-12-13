@@ -456,20 +456,13 @@ void _sentryGroup(bool groups) {
         );
       });
 
-      test('a path with no route is a transaction with the status 404', () {
-        List<SentryItem> found = <SentryItem>[
-          for (SentryItem i in sentry.ofType('transaction'))
-            if ('${(i.json['request'] as Map<String, dynamic>?)?['url']}'
-                .endsWith('/sentry/nope-$run'))
-              i,
-        ];
-        expect(found, hasLength(1), reason: 'no transaction for the 404');
-        expect(_traceOf(found.single)['status'], 'not_found');
-        expect(
-          (found.single.json['extra']
-              as Map<String, dynamic>)['http.response.status_code'],
-          404,
-        );
+      test('a path with no route makes no transaction and no event', () {
+        // DoxRequest.around runs only for requests with a route. The
+        // routed requests of this run did arrive.
+        expect(tx('GET /sentry/missing'), isNotNull);
+        for (SentryItem i in sentry.items) {
+          expect(jsonEncode(i.json), isNot(contains('nope-$run')));
+        }
       });
 
       test('log lines arrive with the trace of their request', () {
