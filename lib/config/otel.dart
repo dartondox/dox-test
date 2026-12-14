@@ -12,4 +12,6 @@ OtelConfig otelConfig = OtelConfig(
   ignorePaths: <String>['/ping'],
   exportInterval: Duration(milliseconds: env.otelExportMs),
   protocol: OtelConfig.protocolFrom(env.otelExporterOtlpProtocol),
+  // the e2e checks the Datadog log fields too
+  datadogLogIds: true,
 );

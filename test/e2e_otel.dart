@@ -434,6 +434,35 @@ void _otelGroup(bool groups, String protocol) {
         isNotEmpty,
       );
 
+      // the log line of /otel/work links to its SERVER span
+      Map<String, dynamic> logLine(String message) {
+        for (String l in '${a.log}'.split('\n')) {
+          if (!l.startsWith('{')) continue;
+          Map<String, dynamic> j = jsonDecode(l) as Map<String, dynamic>;
+          if (j['message'] == message) return j;
+        }
+        return fail('no log line "$message" in:\n${a.log}');
+      }
+
+      Map<String, dynamic> workLog = logLine('otel work $run');
+      expect(workLog['trace_id'], workSpan['traceId']);
+      expect(workLog['span_id'], workSpan['spanId']);
+      String low(String hex) =>
+          BigInt.parse(hex.substring(hex.length - 16), radix: 16).toString();
+      expect(workLog['dd'], <String, dynamic>{
+        'trace_id': low(workSpan['traceId'] as String),
+        'span_id': low(workSpan['spanId'] as String),
+      });
+      // a line outside a request has no trace fields
+      Map<String, dynamic> started = <String, dynamic>{
+        for (String l in '${a.log}'.split('\n'))
+          if (l.startsWith('{') && l.contains('Server started'))
+            ...jsonDecode(l) as Map<String, dynamic>,
+      };
+      expect(started, isNotEmpty, reason: '${a.log}');
+      expect(started.containsKey('trace_id'), isFalse);
+      expect(started.containsKey('dd'), isFalse);
+
       // 6: no SQL value, cookie, Authorization or secret query value
       String text = collector.text();
       for (String secret in <String>[
