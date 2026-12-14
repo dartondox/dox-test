@@ -340,24 +340,29 @@ void _otelGroup(bool groups, String protocol) {
 
       // 5: SIGTERM, then the last spans of both apps arrive
       await Future.wait(<Future<void>>[a.stop(), b.stop()]);
-      // wait for the SERVER span of every route of both apps: the
-      // collector may still be writing the last export when the apps end
+      // wait for the SERVER span of every route that is read below, of
+      // both apps: the collector may still be writing the last export
+      // when the apps end
       bool hasServer(List<Map<String, dynamic>> s, String path) => s.any(
         (Map<String, dynamic> x) =>
             x['kind'] == 2 && _attrs(x)['url.path'] == path,
       );
+      const List<String> routes = <String>[
+        '/otel/work',
+        '/otel/call',
+        '/otel/leaf',
+        '/otel/sources',
+        '/views/',
+        '/inertia/',
+      ];
       spans = await collector.waitFor(
         (List<Map<String, dynamic>> s) =>
-            hasServer(s, '/otel/work') &&
-            hasServer(s, '/otel/call') &&
-            hasServer(s, '/otel/leaf'),
+            routes.every((String path) => hasServer(s, path)),
       );
       expect(
-        <bool>[
-          hasServer(spans, '/otel/work'),
-          hasServer(spans, '/otel/call'),
-          hasServer(spans, '/otel/leaf'),
-        ],
+        <String, bool>{
+          for (String path in routes) path: hasServer(spans, path),
+        },
         everyElement(isTrue),
         reason:
             'a SERVER span did not arrive after SIGTERM\n'
