@@ -23,6 +23,8 @@ class OtelTestRouter extends Router {
   /// two queries and one outgoing call to `target`
   Future<String> work(DoxRequest req) async {
     String run = '${req.input('run')}';
+    // test/e2e_otel.dart finds this line by its trace_id and span_id
+    Logger.info('otel work $run');
     await QueryBuilder.table('users').where('email', 'otel-$run@x.com').get();
     await QueryBuilder.table('posts').where('id', 424242).count();
     DoxHttpClientResponse res = await _client.get(

@@ -340,25 +340,30 @@ void _otelGroup(bool groups, String protocol) {
 
       // 5: SIGTERM, then the last spans of both apps arrive
       await Future.wait(<Future<void>>[a.stop(), b.stop()]);
-      // wait for the SERVER span of every route of both apps: the
-      // collector may still be writing the last export when the apps end
+      // wait for the SERVER span of every route that is read below, of
+      // both apps: the collector may still be writing the last export
+      // when the apps end
       bool hasServer(List<Map<String, dynamic>> s, String path) => s.any(
         (Map<String, dynamic> x) =>
             x['kind'] == 2 && _attrs(x)['url.path'] == path,
       );
+      const List<String> routes = <String>[
+        '/otel/work',
+        '/otel/call',
+        '/otel/leaf',
+        '/otel/sources',
+        '/views/',
+        '/inertia/',
+      ];
       spans = await collector.waitFor(
         (List<Map<String, dynamic>> s) =>
-            hasServer(s, '/otel/work') &&
-            hasServer(s, '/otel/call') &&
-            hasServer(s, '/otel/leaf'),
+            routes.every((String path) => hasServer(s, path)),
       );
       expect(
-        <bool>[
-          hasServer(spans, '/otel/work'),
-          hasServer(spans, '/otel/call'),
-          hasServer(spans, '/otel/leaf'),
-        ],
-        everyElement(isTrue),
+        <String, bool>{
+          for (String path in routes) path: hasServer(spans, path),
+        },
+        isNot(containsValue(false)),
         reason:
             'a SERVER span did not arrive after SIGTERM\n'
             'app a log:\n${a.log}\napp b log:\n${b.log}',
@@ -433,6 +438,35 @@ void _otelGroup(bool groups, String protocol) {
             .where((Map<String, dynamic> s) => s['kind'] == 1),
         isNotEmpty,
       );
+
+      // the log line of /otel/work links to its SERVER span
+      Map<String, dynamic> logLine(String message) {
+        for (String l in '${a.log}'.split('\n')) {
+          if (!l.startsWith('{')) continue;
+          Map<String, dynamic> j = jsonDecode(l) as Map<String, dynamic>;
+          if (j['message'] == message) return j;
+        }
+        return fail('no log line "$message" in:\n${a.log}');
+      }
+
+      Map<String, dynamic> workLog = logLine('otel work $run');
+      expect(workLog['trace_id'], workSpan['traceId']);
+      expect(workLog['span_id'], workSpan['spanId']);
+      String low(String hex) =>
+          BigInt.parse(hex.substring(hex.length - 16), radix: 16).toString();
+      expect(workLog['dd'], <String, dynamic>{
+        'trace_id': low(workSpan['traceId'] as String),
+        'span_id': low(workSpan['spanId'] as String),
+      });
+      // a line outside a request has no trace fields
+      Map<String, dynamic> started = <String, dynamic>{
+        for (String l in '${a.log}'.split('\n'))
+          if (l.startsWith('{') && l.contains('Server started'))
+            ...jsonDecode(l) as Map<String, dynamic>,
+      };
+      expect(started, isNotEmpty, reason: '${a.log}');
+      expect(started.containsKey('trace_id'), isFalse);
+      expect(started.containsKey('dd'), isFalse);
 
       // 6: no SQL value, cookie, Authorization or secret query value
       String text = collector.text();
