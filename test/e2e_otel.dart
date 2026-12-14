@@ -363,7 +363,7 @@ void _otelGroup(bool groups, String protocol) {
         <String, bool>{
           for (String path in routes) path: hasServer(spans, path),
         },
-        everyElement(isTrue),
+        isNot(containsValue(false)),
         reason:
             'a SERVER span did not arrive after SIGTERM\n'
             'app a log:\n${a.log}\napp b log:\n${b.log}',
