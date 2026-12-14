@@ -285,10 +285,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_http_client
-      sha256: "23733a482b40890590f1c27e48550ccdd3297ac72b05758aa5b9cb43211f5540"
+      sha256: "3230206cd345e4925d742ec2ec68e756e073290113dbd3a7dcdc1a1386cbcaab"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.8"
+    version: "0.0.9"
   dox_http_native:
     dependency: transitive
     description:
@@ -365,10 +365,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_otel
-      sha256: a57f2fb16aa9c90a4d2480f8d966f542c5c3312b0f7d5c100a6c14c6b16070b6
+      sha256: ff864b9ac7fc6f1e39e56f9bbff4732f9690ca54475788b1b1238e01777fdae8
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.1"
+    version: "0.0.2"
   dox_pdf_lib:
     dependency: transitive
     description:
@@ -425,6 +425,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.4"
+  dox_sentry:
+    dependency: "direct main"
+    description:
+      name: dox_sentry
+      sha256: c7218b7217bb9613950b48fbb58b5dcb1c63d76a3d39cb98095e3bc2c3979256
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.1"
   dox_socketio:
     dependency: "direct main"
     description:
@@ -769,6 +777,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  sentry:
+    dependency: transitive
+    description:
+      name: sentry
+      sha256: "6ee3cbda9e6e442968a3a0e24ee0cd4bac1829c887bb130fdbdef7ae7f27195e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "10.8.0"
   shelf:
     dependency: transitive
     description:
