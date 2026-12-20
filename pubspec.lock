@@ -221,10 +221,10 @@ packages:
     dependency: "direct dev"
     description:
       name: dox_builder
-      sha256: bae5b476182bdd3adbbf1de70f33f43e7fc7907662ba76442e30760b506ea9ab
+      sha256: "336c6006d7bc3b0fc2d214bb93c247aa6aee9cb92517fbea0040994fa9714c6e"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.6"
+    version: "3.2.7"
   dox_cache:
     dependency: transitive
     description:
@@ -245,10 +245,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: c398c34c797a3690f01e200c7dbc06568d47b011b99da1f076bad39993bb8e80
+      sha256: "86bafb7247ebae3c5ea6cfed0ce01744879db9882085fc40c6da7adf86cc542e"
       url: "https://pub.dev"
     source: hosted
-    version: "3.2.19"
+    version: "3.2.20"
   dox_graphql:
     dependency: "direct main"
     description:
@@ -301,10 +301,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_http_server
-      sha256: c6c94a4fd4352cfbdd2ce6a8e222cc4cd357137cc7dccf97dd600543f61e580e
+      sha256: "76bd0f837a9192dfcbec374f2a79a1d4a2034dae8b2f29685ee844307ae0e7b0"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.7"
+    version: "0.0.8"
   dox_inertia:
     dependency: "direct main"
     description:
