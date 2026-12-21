@@ -9,7 +9,7 @@ import 'package:dox_test/app/models/comment/comment.model.dart';
 import 'package:dox_test/app/models/gql_secret/gql_secret.model.dart';
 import 'package:dox_test/app/models/post/post.model.dart';
 import 'package:dox_test/app/policies/post.policy.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_core.dart' show PortApi, registerUser;
@@ -42,10 +42,10 @@ void graphqlTests(Api api) {
       for (MapEntry<String, String> u in users.entries) {
         String email = 'gql.${u.key}@mail.com';
         await registerUser(api, u.value, email);
-        http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-          'email': email,
-          'password': 'secret123',
-        });
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/auth/login',
+          <String, dynamic>{'email': email, 'password': 'secret123'},
+        );
         expect(res.statusCode, 200, reason: res.body);
         Map<String, dynamic> body = api.json(res);
         api.tokens['gql.${u.key}'] = body['token'];
@@ -114,7 +114,7 @@ void graphqlTests(Api api) {
 
     group('HTTP', () {
       test('POST {__typename} gives the root type', () async {
-        http.Response res = await gql.post('{ __typename }');
+        http.DoxHttpClientResponse res = await gql.post('{ __typename }');
         expect(res.statusCode, 200, reason: res.body);
         expect(jsonDecode(res.body), <String, dynamic>{
           'data': <String, dynamic>{'__typename': 'Query'},
@@ -122,7 +122,7 @@ void graphqlTests(Api api) {
       });
 
       test('GET runs a query', () async {
-        http.Response res = await gql.get(<String, String>{
+        http.DoxHttpClientResponse res = await gql.get(<String, String>{
           'query': '{ __typename }',
         });
         expect(res.statusCode, 200, reason: res.body);
@@ -132,7 +132,7 @@ void graphqlTests(Api api) {
       });
 
       test('GET with a mutation gives 405 and Allow: POST', () async {
-        http.Response res = await gql.get(<String, String>{
+        http.DoxHttpClientResponse res = await gql.get(<String, String>{
           'query': 'mutation { deletePost(id: "1") }',
         });
         expect(res.statusCode, 405, reason: res.body);
@@ -140,7 +140,7 @@ void graphqlTests(Api api) {
       });
 
       test('text/plain gives 415', () async {
-        http.Response res = await http.post(
+        http.DoxHttpClientResponse res = await http.post(
           gql.uri(),
           headers: <String, String>{'Content-Type': 'text/plain'},
           body: '{ __typename }',
@@ -149,17 +149,19 @@ void graphqlTests(Api api) {
       });
 
       test('a bad JSON body gives 400', () async {
-        http.Response res = await gql.raw('{"query": ');
+        http.DoxHttpClientResponse res = await gql.raw('{"query": ');
         expect(res.statusCode, 400, reason: res.body);
       });
 
       test('a JSON array body gives 400', () async {
-        http.Response res = await gql.raw('[{"query": "{ __typename }"}]');
+        http.DoxHttpClientResponse res = await gql.raw(
+          '[{"query": "{ __typename }"}]',
+        );
         expect(res.statusCode, 400, reason: res.body);
       });
 
       test('graphql-response+json: a syntax error gives 400', () async {
-        http.Response res = await gql.post(
+        http.DoxHttpClientResponse res = await gql.post(
           '{ posts { ',
           headers: <String, String>{
             'Accept': 'application/graphql-response+json',
@@ -171,7 +173,7 @@ void graphqlTests(Api api) {
       });
 
       test('GraphiQL is served in development', () async {
-        http.Response res = await http.get(
+        http.DoxHttpClientResponse res = await http.get(
           gql.uri(),
           headers: <String, String>{'Accept': 'text/html'},
         );
@@ -210,7 +212,7 @@ void graphqlTests(Api api) {
         proc.stderr.transform(utf8.decoder).listen(log.write);
         for (int i = 0; i < 240; i++) {
           try {
-            http.Response res = await prod.post('{ __typename }');
+            http.DoxHttpClientResponse res = await prod.post('{ __typename }');
             if (res.statusCode == 200) return;
           } on Object {
             // not up yet
@@ -241,7 +243,7 @@ void graphqlTests(Api api) {
       });
 
       test('GraphiQL is not served', () async {
-        http.Response res = await http.get(
+        http.DoxHttpClientResponse res = await http.get(
           prod.uri(),
           headers: <String, String>{'Accept': 'text/html'},
         );
@@ -309,7 +311,7 @@ void graphqlTests(Api api) {
       );
 
       test('a bad token on a public field still gives data', () async {
-        http.Response res = await gql.post(
+        http.DoxHttpClientResponse res = await gql.post(
           '{ post(id: "$annPost") { title } }',
           headers: <String, String>{'Authorization': 'Bearer not-a-token'},
         );
@@ -668,6 +670,7 @@ void graphqlTests(Api api) {
             String q = e.sql.toLowerCase();
             if (tables.hasMatch(q) && !q.contains('count(')) sql.add(e.sql);
           }
+
           SqlQueryBuilder().listen(listen);
           try {
             Map<String, dynamic> body = await gql.run(
@@ -720,7 +723,7 @@ class Gql {
 
   Uri uri([String path = '/graphql']) => api.uri(path);
 
-  Future<http.Response> post(
+  Future<http.DoxHttpClientResponse> post(
     String query, {
     String? token,
     Map<String, String>? headers,
@@ -737,11 +740,11 @@ class Gql {
     );
   }
 
-  Future<http.Response> get(Map<String, String> params) {
+  Future<http.DoxHttpClientResponse> get(Map<String, String> params) {
     return http.get(uri().replace(queryParameters: params));
   }
 
-  Future<http.Response> raw(String body) {
+  Future<http.DoxHttpClientResponse> raw(String body) {
     return http.post(
       uri(),
       headers: <String, String>{'Content-Type': 'application/json'},
@@ -755,7 +758,11 @@ class Gql {
     String? token,
     String path = '/graphql',
   }) async {
-    http.Response res = await post(query, token: token, path: path);
+    http.DoxHttpClientResponse res = await post(
+      query,
+      token: token,
+      path: path,
+    );
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 }

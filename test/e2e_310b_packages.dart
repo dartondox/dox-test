@@ -12,7 +12,7 @@ import 'package:dox_test/config/queue.dart';
 import 'package:dox_test/constants/app_constants.dart';
 import 'package:dox_test/routes/e310b_pkg.dart';
 import 'package:dox_view/dox_view.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_packages.dart' show BrokenTransport, LinkMail;
@@ -1106,7 +1106,7 @@ void _storageTests(Api api) {
       String temporary = await local.temporaryUrl(key);
       String signed = await local.signedUrl(key);
       expect(Uri.parse(temporary).path, Uri.parse(signed).path);
-      http.Response res = await http.get(Uri.parse(temporary));
+      http.DoxHttpClientResponse res = await http.get(Uri.parse(temporary));
       expect(res.statusCode, 200);
       expect(res.body, 'temporary');
       // an expired one is refused
@@ -1166,13 +1166,17 @@ void _storageTests(Api api) {
     });
 
     /// multipart upload of [text] as `file` to [path]
-    Future<http.Response> upload(String path, String text, String filename) {
+    Future<http.DoxHttpClientResponse> upload(
+      String path,
+      String text,
+      String filename,
+    ) {
       return api.uploadBytes(path, 'file', utf8.encode(text), filename);
     }
 
     for (String name in disks) {
       test('$name: file.store(folder, disk:) over HTTP', () async {
-        http.Response res = await upload(
+        http.DoxHttpClientResponse res = await upload(
           '/core/e310b-pkg/store?disk=$name',
           'stored on $name',
           'up.txt',
@@ -1193,7 +1197,7 @@ void _storageTests(Api api) {
 
       test('$name: file.storeAs(folder, name, disk:) over HTTP', () async {
         String file = 'named-$name.txt';
-        http.Response res = await upload(
+        http.DoxHttpClientResponse res = await upload(
           '/core/e310b-pkg/store-as?disk=$name&name=$file',
           'first',
           'whatever.bin',
@@ -1215,7 +1219,7 @@ void _storageTests(Api api) {
     }
 
     test('putRequestFileAs on the default disk over HTTP', () async {
-      http.Response res = await upload(
+      http.DoxHttpClientResponse res = await upload(
         '/core/e310b-pkg/put-as?name=put-as.txt',
         'put as',
         'x.txt',
@@ -1229,7 +1233,7 @@ void _storageTests(Api api) {
     });
 
     test('storeAs with ../ in the name is refused', () async {
-      http.Response res = await upload(
+      http.DoxHttpClientResponse res = await upload(
         '/core/e310b-pkg/store-as?disk=local&name=../../e310b_pkg_escape.txt',
         'escape',
         'x.txt',
@@ -1407,7 +1411,7 @@ void _inertiaTests(Api api) {
         madeHot = true;
       }
       // the global props are set at boot by AppInertiaProvider
-      http.Response html = await browser.send(
+      http.DoxHttpClientResponse html = await browser.send(
         'GET',
         '$base/render',
         <String, String>{},
@@ -1434,7 +1438,11 @@ void _inertiaTests(Api api) {
     }
 
     test('Inertia.render: props, globals, lazy and deferred', () async {
-      http.Response res = await browser.send('GET', '$base/render', headers());
+      http.DoxHttpClientResponse res = await browser.send(
+        'GET',
+        '$base/render',
+        headers(),
+      );
       expect(res.statusCode, 200, reason: res.body);
       Map<String, dynamic> page = api.json(res);
       expect(page['component'], 'Home');
@@ -1458,7 +1466,7 @@ void _inertiaTests(Api api) {
     });
 
     test('a request share wins over a global one', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '$base/request-share',
         headers(),
@@ -1472,7 +1480,7 @@ void _inertiaTests(Api api) {
     test(
       'partial reload: lazy is sent, merged defer is in mergeProps',
       () async {
-        http.Response res = await browser.send(
+        http.DoxHttpClientResponse res = await browser.send(
           'GET',
           '$base/render',
           headers(<String, String>{
@@ -1498,7 +1506,7 @@ void _inertiaTests(Api api) {
     );
 
     test('partial reload with a reset: the prop is not merged', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '$base/render',
         headers(<String, String>{
@@ -1513,7 +1521,7 @@ void _inertiaTests(Api api) {
 
     test('empty 200 to an Inertia GET goes back to the Referer', () async {
       String from = api.uri('/inertia/notes').toString();
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '$base/empty',
         headers(<String, String>{'Referer': from}),
@@ -1530,7 +1538,7 @@ void _inertiaTests(Api api) {
         'javascript:alert(1)',
         'not a url',
       ]) {
-        http.Response res = await browser.send(
+        http.DoxHttpClientResponse res = await browser.send(
           'GET',
           '$base/empty',
           headers(<String, String>{'Referer': referer}),
@@ -1542,7 +1550,11 @@ void _inertiaTests(Api api) {
         expect(Uri.parse(location).path, '/', reason: referer);
       }
       // no Referer at all
-      http.Response none = await browser.send('GET', '$base/empty', headers());
+      http.DoxHttpClientResponse none = await browser.send(
+        'GET',
+        '$base/empty',
+        headers(),
+      );
       expect(none.statusCode, 302);
       expect(Uri.parse(none.headers['location']!).path, '/');
     });
@@ -1550,7 +1562,7 @@ void _inertiaTests(Api api) {
     test('empty 200 after PUT, PATCH and DELETE gives 303', () async {
       String from = api.uri('/inertia/notes').toString();
       for (String method in <String>['PUT', 'PATCH', 'DELETE']) {
-        http.Response res = await browser.send(
+        http.DoxHttpClientResponse res = await browser.send(
           method,
           '$base/empty',
           headers(<String, String>{'Referer': from}),
@@ -1560,7 +1572,7 @@ void _inertiaTests(Api api) {
         expect(res.headers['location'], endsWith('/inertia/notes'));
       }
       // POST keeps 302
-      http.Response post = await browser.send(
+      http.DoxHttpClientResponse post = await browser.send(
         'POST',
         '$base/empty',
         headers(<String, String>{'Referer': from}),
@@ -1570,7 +1582,7 @@ void _inertiaTests(Api api) {
     });
 
     test('no X-Inertia: the empty 200 is sent as it is', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '$base/empty',
         <String, String>{'Referer': api.uri('/inertia/notes').toString()},
@@ -1863,7 +1875,7 @@ void _viewTests(Api api) {
         View.render('core/plain', <String, dynamic>{'who': 'Dox'}),
         contains('<p class="error">e310b_pkg global email</p>'),
       );
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '/views',
         <String, String>{},
@@ -1877,7 +1889,7 @@ void _viewTests(Api api) {
         'text': 'e310b_pkg global error',
       });
       await browser.send('GET', '/views', <String, String>{});
-      http.Response post = await browser.send(
+      http.DoxHttpClientResponse post = await browser.send(
         'POST',
         '/views/notes',
         <String, String>{
@@ -1887,7 +1899,7 @@ void _viewTests(Api api) {
         'text=x',
       );
       expect(post.statusCode, 302, reason: post.body);
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '/views',
         <String, String>{},

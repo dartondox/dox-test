@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_core.dart' show PortApi;
@@ -36,14 +36,17 @@ class _Actor {
   Browser? browser;
 
   /// GET /core/perm/{guard}{path}
-  Future<http.Response> get(String path) => app.send(this, path);
+  Future<http.DoxHttpClientResponse> get(String path) => app.send(this, path);
 
   /// the status of GET {path}
   Future<int> status(String path) async => (await get(path)).statusCode;
 
   /// [count] requests, each on a new connection: (status, body)
-  Future<List<http.Response>> hammer(String path, {int count = 15}) async {
-    List<http.Response> out = <http.Response>[];
+  Future<List<http.DoxHttpClientResponse>> hammer(
+    String path, {
+    int count = 15,
+  }) async {
+    List<http.DoxHttpClientResponse> out = <http.DoxHttpClientResponse>[];
     for (int i = 0; i < count; i++) {
       out.add(await get(path));
     }
@@ -95,7 +98,7 @@ class _PermApp {
       await Future<void>.delayed(Duration(milliseconds: 100));
     }
     expect('$log', contains('Server started'), reason: 'not all isolates up');
-    http.Response seed = await call('POST', '/seed');
+    http.DoxHttpClientResponse seed = await call('POST', '/seed');
     expect(seed.statusCode, 200, reason: '${seed.body}\n$log');
   }
 
@@ -113,7 +116,11 @@ class _PermApp {
   }
 
   /// a request to /core/perm{path} with no login
-  Future<http.Response> call(String method, String path, [Object? body]) {
+  Future<http.DoxHttpClientResponse> call(
+    String method,
+    String path, [
+    Object? body,
+  ]) {
     return child.send(
       method,
       '/core/perm$path',
@@ -122,7 +129,7 @@ class _PermApp {
     );
   }
 
-  Future<http.Response> send(_Actor actor, String path) {
+  Future<http.DoxHttpClientResponse> send(_Actor actor, String path) {
     String url = '/core/perm/${actor.guard}$path';
     Map<String, String> headers = <String, String>{
       'Content-Type': 'application/json',
@@ -134,7 +141,7 @@ class _PermApp {
     return child.send('GET', url, headers: headers);
   }
 
-  dynamic json(http.Response res) => jsonDecode(res.body);
+  dynamic json(http.DoxHttpClientResponse res) => jsonDecode(res.body);
 
   int newId() => _next++;
 
@@ -164,7 +171,7 @@ class _PermApp {
     };
     if (guard == 'web') {
       Browser browser = Browser(child);
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/core/perm/login/web',
         <String, String>{'Content-Type': 'application/json'},
@@ -173,7 +180,11 @@ class _PermApp {
       expect(res.statusCode, 200, reason: res.body);
       actor.browser = browser;
     } else {
-      http.Response res = await call('POST', '/login/$guard', body);
+      http.DoxHttpClientResponse res = await call(
+        'POST',
+        '/login/$guard',
+        body,
+      );
       expect(res.statusCode, 200, reason: res.body);
       actor.token = json(res)['token'] as String;
     }
@@ -181,7 +192,7 @@ class _PermApp {
   }
 
   Future<void> make(String type, int id) async {
-    http.Response res = await call('POST', '/u/$type/$id/make');
+    http.DoxHttpClientResponse res = await call('POST', '/u/$type/$id/make');
     expect(res.statusCode, 200, reason: res.body);
   }
 
@@ -191,7 +202,7 @@ class _PermApp {
     String path, [
     Object? body,
   ]) async {
-    http.Response res = await call(method, path, body);
+    http.DoxHttpClientResponse res = await call(method, path, body);
     expect(res.statusCode, 200, reason: '$method $path ${res.body}');
     return json(res) as Map<String, dynamic>;
   }
@@ -224,7 +235,10 @@ void _permissionGroup(Api api, bool groups) {
     test('requests reach more than one isolate (Linux)', () async {
       _Actor user = await app.user('api', roles: <String>['admin']);
       Set<int> isolates = <int>{};
-      for (http.Response res in await user.hammer('/admin', count: 20)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/admin',
+        count: 20,
+      )) {
         expect(res.statusCode, 200);
         isolates.add(app.json(res)['isolate'] as int);
       }
@@ -258,7 +272,9 @@ void _guardTests(_PermApp app, String guard) {
         '/checks',
         '/authorize',
       ]) {
-        http.Response res = await app.child.get('/core/perm/$guard$path');
+        http.DoxHttpClientResponse res = await app.child.get(
+          '/core/perm/$guard$path',
+        );
         expect(res.statusCode, 401, reason: path);
       }
     });
@@ -269,7 +285,7 @@ void _guardTests(_PermApp app, String guard) {
       expect(await user.status('/staff'), 403);
       expect(await user.status('/edit'), 403);
       expect(await user.status('/authorize'), 403);
-      http.Response res = await user.get('/checks');
+      http.DoxHttpClientResponse res = await user.get('/checks');
       expect(res.statusCode, 200);
       Map<String, dynamic> body = app.json(res);
       expect(body['can_edit'], false);
@@ -321,11 +337,11 @@ void _guardTests(_PermApp app, String guard) {
       _Actor user = await app.user(guard, roles: <String>['admin']);
       expect(await user.status('/admin'), 200);
       await app.write('DELETE', '/u/user/${user.id}/roles/admin');
-      for (http.Response res in await user.hammer('/admin')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/admin')) {
         expect(res.statusCode, 403);
       }
       await app.write('POST', '/u/user/${user.id}/roles/admin');
-      for (http.Response res in await user.hammer('/admin')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/admin')) {
         expect(res.statusCode, 200);
       }
     }, skip: guard == 'permjwtnr' ? 'pinned in the cache group' : null);
@@ -334,7 +350,7 @@ void _guardTests(_PermApp app, String guard) {
       _Actor user = await app.user(guard, perms: <String>['edit posts']);
       expect(await user.status('/edit'), 200);
       await app.write('DELETE', '/u/user/${user.id}/perms/edit%20posts');
-      for (http.Response res in await user.hammer('/edit')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/edit')) {
         expect(res.statusCode, 403);
       }
     }, skip: guard == 'permjwtnr' ? 'pinned in the cache group' : null);
@@ -363,17 +379,21 @@ void _guardTests(_PermApp app, String guard) {
       await app.write('POST', '/roles/$role');
       await app.write('POST', '/perms/$perm');
       _Actor user = await app.user(guard, roles: <String>[role]);
-      http.Response res = await user.get('/ability/$perm');
+      http.DoxHttpClientResponse res = await user.get('/ability/$perm');
       expect(app.json(res)['can'], false);
       await app.write('POST', '/roles/$role/perms/$perm');
-      for (http.Response r in await user.hammer('/ability/$perm')) {
+      for (http.DoxHttpClientResponse r in await user.hammer(
+        '/ability/$perm',
+      )) {
         expect(app.json(r)['can'], guard == 'permjwtnr' ? anything : true);
       }
       await app.write('PUT', '/roles/$role/perms', <String, dynamic>{
         'names': <String>[],
       });
       if (guard != 'permjwtnr') {
-        for (http.Response r in await user.hammer('/ability/$perm')) {
+        for (http.DoxHttpClientResponse r in await user.hammer(
+          '/ability/$perm',
+        )) {
           expect(app.json(r)['can'], false);
         }
       }
@@ -411,7 +431,7 @@ void _userTypeTests(_PermApp app) {
       await app.write('POST', '/u/admin/$id/roles/editor');
       await app.write('DELETE', '/u/admin/$id');
       expect((await app.write('GET', '/u/admin/$id/rows'))['roles'], 1);
-      http.Response gone = await app.call('GET', '/u/admin/$id');
+      http.DoxHttpClientResponse gone = await app.call('GET', '/u/admin/$id');
       expect(gone.statusCode, 404);
       await app.write('POST', '/u/admin/$id/restore');
       expect((await app.info('admin', id))['roles'], <String>['editor']);
@@ -440,7 +460,10 @@ void _userTypeTests(_PermApp app) {
         // README says: use it only when all users are in that one table.
         int id = app.newId();
         await app.make('admin', id);
-        http.Response res = await app.call('POST', '/u/admin/$id/roles/admin');
+        http.DoxHttpClientResponse res = await app.call(
+          'POST',
+          '/u/admin/$id/roles/admin',
+        );
         expect(res.statusCode, 500, reason: res.body);
       },
     );
@@ -480,11 +503,11 @@ void _deleteTests(_PermApp app) {
 
     test('a JWT of a deleted user does not work (permjwt, cache)', () async {
       _Actor user = await app.user('permjwt', roles: <String>['admin']);
-      for (http.Response res in await user.hammer('/admin')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/admin')) {
         expect(res.statusCode, 200);
       }
       await app.write('DELETE', '/u/user/${user.id}');
-      for (http.Response res in await user.hammer('/admin')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/admin')) {
         expect(res.statusCode, 401, reason: res.body);
       }
     });
@@ -501,7 +524,7 @@ void _deleteTests(_PermApp app) {
         expect(res['inside'], true, reason: 'the transaction sees it');
         expect(res['after'], false, reason: 'the same model after rollback');
         expect((await app.info('user', user.id))['roles'], isEmpty);
-        for (http.Response r in await user.hammer('/admin')) {
+        for (http.DoxHttpClientResponse r in await user.hammer('/admin')) {
           expect(r.statusCode, 403);
         }
       });
@@ -514,7 +537,7 @@ void _cacheTests(_PermApp app) {
   /// 15 requests, each on a new connection, for the cache of each isolate
   Future<Set<int>> warm(_Actor user, String path) async {
     Set<int> isolates = <int>{};
-    for (http.Response res in await user.hammer(path, count: 20)) {
+    for (http.DoxHttpClientResponse res in await user.hammer(path, count: 20)) {
       expect(res.statusCode, 200, reason: 'warm up: ${res.body}');
       isolates.add(app.json(res)['isolate'] as int);
     }
@@ -534,7 +557,10 @@ void _cacheTests(_PermApp app) {
       _Actor user = await app.user('permjwt', roles: <String>['admin']);
       await warm(user, '/admin');
       await app.write('DELETE', '/u/user/${user.id}/roles/admin');
-      for (http.Response res in await user.hammer('/admin', count: 20)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/admin',
+        count: 20,
+      )) {
         expect(res.statusCode, 403);
       }
     });
@@ -543,7 +569,10 @@ void _cacheTests(_PermApp app) {
       _Actor user = await app.user('permjwt', perms: <String>['edit posts']);
       await warm(user, '/edit');
       await app.write('DELETE', '/u/user/${user.id}/perms/edit%20posts');
-      for (http.Response res in await user.hammer('/edit', count: 20)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/edit',
+        count: 20,
+      )) {
         expect(res.statusCode, 403);
       }
     });
@@ -560,19 +589,25 @@ void _cacheTests(_PermApp app) {
         await warm(user, '/ability/$perm');
         // the permission is taken from the role: the user is not changed
         await app.write('DELETE', '/roles/$role/perms/$perm');
-        for (http.Response res in await user.hammer('/ability/$perm')) {
+        for (http.DoxHttpClientResponse res in await user.hammer(
+          '/ability/$perm',
+        )) {
           expect(app.json(res)['can'], false);
         }
         // and given back
         await app.write('POST', '/roles/$role/perms/$perm');
-        for (http.Response res in await user.hammer('/ability/$perm')) {
+        for (http.DoxHttpClientResponse res in await user.hammer(
+          '/ability/$perm',
+        )) {
           expect(app.json(res)['can'], true);
         }
         // sync with nothing
         await app.write('PUT', '/roles/$role/perms', <String, dynamic>{
           'names': <String>[],
         });
-        for (http.Response res in await user.hammer('/ability/$perm')) {
+        for (http.DoxHttpClientResponse res in await user.hammer(
+          '/ability/$perm',
+        )) {
           expect(app.json(res)['can'], false);
         }
       },
@@ -582,11 +617,14 @@ void _cacheTests(_PermApp app) {
       String role = app.name('cache-gone');
       await app.write('POST', '/roles/$role');
       _Actor user = await app.user('permjwt', roles: <String>[role]);
-      for (http.Response res in await user.hammer('/role/$role')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/role/$role')) {
         expect(app.json(res)['has'], true);
       }
       await app.write('DELETE', '/roles/$role');
-      for (http.Response res in await user.hammer('/role/$role', count: 20)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/role/$role',
+        count: 20,
+      )) {
         expect(app.json(res)['has'], false);
       }
       expect((await app.info('user', user.id))['roles'], isEmpty);
@@ -602,21 +640,25 @@ void _cacheTests(_PermApp app) {
       await app.write('POST', '/roles/$role/perms/$viaRole');
       _Actor direct = await app.user('permjwt', perms: <String>[perm]);
       _Actor through = await app.user('permjwt', roles: <String>[role]);
-      for (http.Response res in await direct.hammer('/ability/$perm')) {
+      for (http.DoxHttpClientResponse res in await direct.hammer(
+        '/ability/$perm',
+      )) {
         expect(app.json(res)['can'], true);
       }
-      for (http.Response res in await through.hammer('/ability/$viaRole')) {
+      for (http.DoxHttpClientResponse res in await through.hammer(
+        '/ability/$viaRole',
+      )) {
         expect(app.json(res)['can'], true);
       }
       await app.write('DELETE', '/perms/$perm');
       await app.write('DELETE', '/perms/$viaRole');
-      for (http.Response res in await direct.hammer(
+      for (http.DoxHttpClientResponse res in await direct.hammer(
         '/ability/$perm',
         count: 20,
       )) {
         expect(app.json(res)['can'], false);
       }
-      for (http.Response res in await through.hammer(
+      for (http.DoxHttpClientResponse res in await through.hammer(
         '/ability/$viaRole',
         count: 20,
       )) {
@@ -629,12 +671,15 @@ void _cacheTests(_PermApp app) {
       await app.write('POST', '/roles/$role');
       _Actor user = await app.user('permjwt');
       await warm(user, '/ability/anything');
-      for (http.Response res in await user.hammer('/role/$role')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/role/$role')) {
         expect(app.json(res)['has'], false);
       }
       await app.write('POST', '/u/user/${user.id}/sql-assign/$role');
       await app.write('POST', '/forget/$role');
-      for (http.Response res in await user.hammer('/role/$role', count: 20)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/role/$role',
+        count: 20,
+      )) {
         expect(app.json(res)['has'], true);
       }
     });
@@ -649,15 +694,18 @@ void _cacheTests(_PermApp app) {
       await app.write('POST', '/roles/$role');
       _Actor user = await app.user('permjwt', roles: <String>[role]);
       await warm(user, '/ability/anything');
-      for (http.Response res in await user.hammer('/role/$role')) {
+      for (http.DoxHttpClientResponse res in await user.hammer('/role/$role')) {
         expect(app.json(res)['has'], true);
       }
       await app.write('POST', '/u/user/${user.id}/sql-unassign/$role');
       expect((await app.info('user', user.id))['roles'], isEmpty);
       await app.write('POST', '/forget/$role');
-      List<http.Response> after = await user.hammer('/role/$role', count: 10);
+      List<http.DoxHttpClientResponse> after = await user.hammer(
+        '/role/$role',
+        count: 10,
+      );
       expect(
-        after.any((http.Response r) => app.json(r)['has'] == true),
+        after.any((http.DoxHttpClientResponse r) => app.json(r)['has'] == true),
         true,
         reason: 'the user is still cached: forgetCachedUsers found no row',
       );
@@ -668,7 +716,10 @@ void _cacheTests(_PermApp app) {
     test('the isolate of the change sees it, the others the ttl', () async {
       _Actor user = await app.user('permjwtnr', roles: <String>['admin']);
       Set<int> warmed = <int>{};
-      for (http.Response res in await user.hammer('/role/admin', count: 30)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/role/admin',
+        count: 30,
+      )) {
         expect(app.json(res)['has'], true);
         warmed.add(app.json(res)['isolate'] as int);
       }
@@ -682,7 +733,10 @@ void _cacheTests(_PermApp app) {
       }
       Set<int> fresh = <int>{};
       Set<int> stale = <int>{};
-      for (http.Response res in await user.hammer('/role/admin', count: 30)) {
+      for (http.DoxHttpClientResponse res in await user.hammer(
+        '/role/admin',
+        count: 30,
+      )) {
         Map<String, dynamic> body = app.json(res);
         (body['has'] == true ? stale : fresh).add(body['isolate'] as int);
       }
@@ -705,12 +759,12 @@ void _errorTests(_PermApp app) {
   group('errors', () {
     test('an unknown role or permission name is not a success', () async {
       _Actor user = await app.user('api');
-      http.Response role = await app.call(
+      http.DoxHttpClientResponse role = await app.call(
         'POST',
         '/u/user/${user.id}/roles/no-such-role',
       );
       expect(role.statusCode, greaterThanOrEqualTo(400), reason: role.body);
-      http.Response perm = await app.call(
+      http.DoxHttpClientResponse perm = await app.call(
         'POST',
         '/u/user/${user.id}/perms/no-such-perm',
       );
@@ -723,7 +777,7 @@ void _errorTests(_PermApp app) {
 
     test('a sync with an unknown name changes nothing', () async {
       _Actor user = await app.user('api', roles: <String>['admin']);
-      http.Response res = await app.call(
+      http.DoxHttpClientResponse res = await app.call(
         'PUT',
         '/u/user/${user.id}/roles',
         <String, dynamic>{
@@ -735,7 +789,7 @@ void _errorTests(_PermApp app) {
     });
 
     test('a name with a space at the start is refused', () async {
-      http.Response res = await app.call('POST', '/roles/%20bad');
+      http.DoxHttpClientResponse res = await app.call('POST', '/roles/%20bad');
       expect(res.statusCode, greaterThanOrEqualTo(400), reason: res.body);
     });
 
@@ -764,7 +818,7 @@ void _policyTests(_PermApp app) {
       // the policy denies: the permission does not help
       expect(await withPermission.status('/publish?tag=bad'), 403);
       expect(await without.status('/publish?tag=bad'), 403);
-      http.Response guest = await app.child.get(
+      http.DoxHttpClientResponse guest = await app.child.get(
         '/core/perm/api/publish?tag=ok',
       );
       expect(guest.statusCode, 401);

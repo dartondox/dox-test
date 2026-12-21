@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart' show Api;
@@ -10,7 +10,7 @@ import 'e2e_test.dart' show Api;
 void pdfmeTests(Api api) {
   group('dox_pdf_me: pdfme playground', () {
     test('a template gives a PDF and the time header', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{
           'template': <String, dynamic>{
@@ -50,7 +50,7 @@ void pdfmeTests(Api api) {
     });
 
     test('a font of the server is used by its name (Myanmar)', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{
           'template': <String, dynamic>{
@@ -82,7 +82,7 @@ void pdfmeTests(Api api) {
     });
 
     test('a table input as a JSON array still gives a PDF', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{
           'template': <String, dynamic>{
@@ -121,7 +121,7 @@ void pdfmeTests(Api api) {
     });
 
     test('a bad template gives 422 with a message', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{
           'template': <String, dynamic>{'schemas': <dynamic>[]},
@@ -133,7 +133,7 @@ void pdfmeTests(Api api) {
     });
 
     test('a barcode value that bwip-js refuses gives 422', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{
           'template': <String, dynamic>{
@@ -164,7 +164,7 @@ void pdfmeTests(Api api) {
     });
 
     test('inputs that are not a list give 422', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/pdfme/generate',
         <String, dynamic>{'template': <String, dynamic>{}, 'inputs': 'nope'},
       );

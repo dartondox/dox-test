@@ -10,7 +10,7 @@ import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
 import 'package:dox_test/app/models/user/user.model.dart';
 import 'package:dox_test/config/env.dart';
 import 'package:dox_test/constants/app_constants.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_core.dart' show cookieHeader;
@@ -23,7 +23,9 @@ import 'e2e_test.dart' show Api, Browser, SioClient;
 void core310Tests(Api api) {
   group('3.1.0 core e2e: routes and paths', () {
     test('.where checks the decoded param: %2F can not add a /', () async {
-      http.Response ok = await api.get('/core/e2e/files/report.txt');
+      http.DoxHttpClientResponse ok = await api.get(
+        '/core/e2e/files/report.txt',
+      );
       expect(api.json(ok), <String, dynamic>{'name': 'report.txt'});
 
       for (String path in <String>[
@@ -31,16 +33,18 @@ void core310Tests(Api api) {
         '/core/e2e/files/a%2Fb',
         '/core/e2e/files/%2F',
       ]) {
-        http.Response res = await api.get(path);
+        http.DoxHttpClientResponse res = await api.get(path);
         expect(res.statusCode, 404, reason: path);
         expect(res.body, isNot(contains('"name"')), reason: path);
       }
     });
 
     test('.where: a decoded space or unicode text still matches', () async {
-      http.Response space = await api.get('/core/e2e/files/a%20b');
+      http.DoxHttpClientResponse space = await api.get('/core/e2e/files/a%20b');
       expect(api.json(space), <String, dynamic>{'name': 'a b'});
-      http.Response unicode = await api.get('/core/e2e/files/caf%C3%A9');
+      http.DoxHttpClientResponse unicode = await api.get(
+        '/core/e2e/files/caf%C3%A9',
+      );
       expect(api.json(unicode), <String, dynamic>{'name': 'café'});
 
       // [a-z]+ : the decoded é is not a-z, so no match
@@ -48,7 +52,9 @@ void core310Tests(Api api) {
         api.json(await api.get('/core/e2e/letters/abc')),
         <String, dynamic>{'word': 'abc'},
       );
-      http.Response accent = await api.get('/core/e2e/letters/caf%C3%A9');
+      http.DoxHttpClientResponse accent = await api.get(
+        '/core/e2e/letters/caf%C3%A9',
+      );
       expect(accent.statusCode, 404);
     });
 
@@ -59,19 +65,19 @@ void core310Tests(Api api) {
         '/core/e2e/admin//',
         '/core//e2e/admin',
       ]) {
-        http.Response res = await api.get(path);
+        http.DoxHttpClientResponse res = await api.get(path);
         expect(res.statusCode, 403, reason: path);
         expect(api.json(res), <String, dynamic>{
           'code': 'forbidden',
           'message': 'admin only',
         }, reason: path);
       }
-      http.Response open = await api.get('/core/e2e/open');
+      http.DoxHttpClientResponse open = await api.get('/core/e2e/open');
       expect(open.statusCode, 200);
     });
 
     test('middleware order: group, then the route list, in order', () async {
-      http.Response res = await api.get('/core/e2e/order');
+      http.DoxHttpClientResponse res = await api.get('/core/e2e/order');
       expect(res.statusCode, 200);
       expect(res.body, 'ok');
       // package:http joins the same header with ", "
@@ -98,14 +104,14 @@ void core310Tests(Api api) {
       };
       for (MapEntry<String, List<String>> c in cases.entries) {
         List<String> parts = c.key.split(' ');
-        http.Response res = await api.send(parts[0], parts[1]);
+        http.DoxHttpClientResponse res = await api.send(parts[0], parts[1]);
         expect(res.statusCode, 200, reason: c.key);
         Map<String, dynamic> body = api.json(res);
         expect(body['action'], c.value[0], reason: c.key);
         expect(body['method'], c.value[1], reason: c.key);
       }
       // MethodOverride reaches the resource routes from a form
-      http.Response form = await api.send(
+      http.DoxHttpClientResponse form = await api.send(
         'POST',
         '/core/e2e/notes/5',
         headers: <String, String>{
@@ -117,7 +123,7 @@ void core310Tests(Api api) {
     });
 
     test('Route.url of a named resource route', () async {
-      http.Response res = await api.get('/core/e2e/note-url/7');
+      http.DoxHttpClientResponse res = await api.get('/core/e2e/note-url/7');
       expect(api.json(res), <String, dynamic>{
         'show': '/core/e2e/notes/7',
         'index': '/core/e2e/notes',
@@ -126,7 +132,7 @@ void core310Tests(Api api) {
 
     test('wrong method: 405 with an Allow header, JSON body', () async {
       for (String method in <String>['DELETE', 'PUT', 'FOO']) {
-        http.Response res = await api.send(method, '/ping');
+        http.DoxHttpClientResponse res = await api.send(method, '/ping');
         expect(res.statusCode, 405, reason: method);
         expect(res.headers['allow'], 'GET, HEAD', reason: method);
         expect(api.json(res), <String, dynamic>{
@@ -137,7 +143,7 @@ void core310Tests(Api api) {
     });
 
     test('a very long path is a 404, not a 500', () async {
-      http.Response res = await api.get('/api/${'a' * 6000}');
+      http.DoxHttpClientResponse res = await api.get('/api/${'a' * 6000}');
       expect(res.statusCode, 404);
       expect(api.json(res)['code'], 'not_found');
     });
@@ -145,7 +151,7 @@ void core310Tests(Api api) {
 
   group('3.1.0 core e2e: request helpers with edge input', () {
     Future<Map<String, dynamic>> input(String body, [String query = '']) async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/core/e2e/input$query',
         headers: <String, String>{'Content-Type': 'application/json'},
@@ -264,30 +270,41 @@ void core310Tests(Api api) {
     });
 
     test('file() and hasFile(): a file, a list of files, text', () async {
-      http.MultipartRequest req = http.MultipartRequest(
+      http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/core/e2e/input'),
       );
       req.fields['name'] = 'x';
       req.files.add(
-        http.MultipartFile.fromString('file', 'one', filename: 'ü 1.txt'),
+        http.DoxHttpMultipartFile.fromString(
+          'file',
+          'one',
+          filename: 'ü 1.txt',
+        ),
       );
-      req.files.add(http.MultipartFile.fromString('files', 'a', filename: 'a'));
-      req.files.add(http.MultipartFile.fromString('files', 'b', filename: 'b'));
-      http.Response res = await http.Response.fromStream(await req.send());
+      req.files.add(
+        http.DoxHttpMultipartFile.fromString('files', 'a', filename: 'a'),
+      );
+      req.files.add(
+        http.DoxHttpMultipartFile.fromString('files', 'b', filename: 'b'),
+      );
+      http.DoxHttpClientResponse res =
+          await http.DoxHttpClientResponse.fromStream(await req.send());
       Map<String, dynamic> r = api.json(res);
       expect(r['has_file'], true);
       expect(r['file_name'], 'ü 1.txt');
       expect(r['has_files'], true);
 
       // a text field with the same name is not a file
-      http.MultipartRequest text = http.MultipartRequest(
+      http.DoxHttpMultipartRequest text = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/core/e2e/input'),
       );
       text.fields['file'] = 'just text';
       text.fields['files'] = 'more text';
-      r = api.json(await http.Response.fromStream(await text.send()));
+      r = api.json(
+        await http.DoxHttpClientResponse.fromStream(await text.send()),
+      );
       expect(r['has_file'], false);
       expect(r['file_name'], isNull);
       expect(r['has_files'], false);
@@ -305,13 +322,13 @@ void core310Tests(Api api) {
         '': null,
       };
       for (MapEntry<String, String?> c in cases.entries) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/core/e2e/bearer',
           headers: <String, String>{'Authorization': c.key},
         );
         expect(api.json(res)['token'], c.value, reason: '"${c.key}"');
       }
-      http.Response none = await api.get('/core/e2e/bearer');
+      http.DoxHttpClientResponse none = await api.get('/core/e2e/bearer');
       expect(api.json(none)['token'], isNull);
     });
   });
@@ -321,20 +338,20 @@ void core310Tests(Api api) {
     String etag = '';
 
     setUpAll(() async {
-      http.Response res = await api.get('/core/assets/hello.txt');
+      http.DoxHttpClientResponse res = await api.get('/core/assets/hello.txt');
       lastModified = res.headers['last-modified']!;
       etag = res.headers['etag']!;
     });
 
     test('If-Modified-Since with the same date gets 304', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{'If-Modified-Since': lastModified},
       );
       expect(res.statusCode, 304);
       expect(res.body, isEmpty);
 
-      http.Response old = await api.get(
+      http.DoxHttpClientResponse old = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{
           'If-Modified-Since': 'Wed, 01 Jan 2020 00:00:00 GMT',
@@ -345,7 +362,7 @@ void core310Tests(Api api) {
     });
 
     test('If-None-Match wins over If-Modified-Since', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{
           'If-None-Match': 'W/"other"',
@@ -357,7 +374,7 @@ void core310Tests(Api api) {
     });
 
     test('If-Range: the Last-Modified date gives 206, else 200', () async {
-      http.Response same = await api.get(
+      http.DoxHttpClientResponse same = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{
           'Range': 'bytes=0-4',
@@ -370,7 +387,7 @@ void core310Tests(Api api) {
 
       // a weak ETag and an old date may not use the range
       for (String ifRange in <String>[etag, 'Wed, 01 Jan 2020 00:00:00 GMT']) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/core/assets/hello.txt',
           headers: <String, String>{'Range': 'bytes=0-4', 'If-Range': ifRange},
         );
@@ -381,7 +398,7 @@ void core310Tests(Api api) {
 
     test('a Range outside the file gets 416', () async {
       for (String range in <String>['bytes=50-10', 'bytes=1000-']) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/core/assets/hello.txt',
           headers: <String, String>{'Range': range},
         );
@@ -406,17 +423,21 @@ void core310Tests(Api api) {
     });
 
     test('maxAge sends Cache-Control', () async {
-      http.Response res = await api.get('/core/e2e/cached/hello.txt');
+      http.DoxHttpClientResponse res = await api.get(
+        '/core/e2e/cached/hello.txt',
+      );
       expect(res.statusCode, 200);
       expect(res.body, 'hello static\n');
       expect(res.headers['cache-control'], 'public, max-age=3600');
       // no maxAge: no Cache-Control
-      http.Response plain = await api.get('/core/assets/hello.txt');
+      http.DoxHttpClientResponse plain = await api.get(
+        '/core/assets/hello.txt',
+      );
       expect(plain.headers['cache-control'], isNull);
     });
 
     test('the global CORS headers are on a static file', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{'Origin': 'https://x.example'},
       );
@@ -425,7 +446,10 @@ void core310Tests(Api api) {
 
     test('POST, PUT and DELETE do not get the file', () async {
       for (String method in <String>['POST', 'PUT', 'DELETE']) {
-        http.Response res = await api.send(method, '/core/assets/hello.txt');
+        http.DoxHttpClientResponse res = await api.send(
+          method,
+          '/core/assets/hello.txt',
+        );
         expect(res.statusCode, 404, reason: method);
         expect(res.body, isNot(contains('hello static')), reason: method);
       }
@@ -439,18 +463,19 @@ void core310Tests(Api api) {
         '/core/assets/hello.txt/',
         '/core/assets/..%5Cpubspec.yaml',
       ]) {
-        http.Response res = await api.get(path);
+        http.DoxHttpClientResponse res = await api.get(path);
         expect(res.statusCode, 404, reason: path);
         expect(res.body, isNot(contains('hello static')), reason: path);
       }
     });
 
     test('30 requests at once all get the file', () async {
-      List<Future<http.Response>> calls = <Future<http.Response>>[];
+      List<Future<http.DoxHttpClientResponse>> calls =
+          <Future<http.DoxHttpClientResponse>>[];
       for (int i = 0; i < 30; i++) {
         calls.add(api.get('/core/assets/hello.txt'));
       }
-      for (http.Response res in await Future.wait(calls)) {
+      for (http.DoxHttpClientResponse res in await Future.wait(calls)) {
         expect(res.statusCode, 200);
         expect(res.body, 'hello static\n');
       }
@@ -459,7 +484,7 @@ void core310Tests(Api api) {
 
   group('3.1.0 core e2e: errors (same as 3.0.2)', () {
     test('a 404 is JSON with code and message', () async {
-      http.Response res = await api.get('/api/nothing-at-all');
+      http.DoxHttpClientResponse res = await api.get('/api/nothing-at-all');
       expect(res.statusCode, 404);
       expect(res.headers['content-type'], startsWith('application/json'));
       expect(api.json(res), <String, dynamic>{
@@ -469,14 +494,14 @@ void core310Tests(Api api) {
     });
 
     test('abort(409, message) and HttpStatusException headers', () async {
-      http.Response conflict = await api.get('/core/e2e/conflict');
+      http.DoxHttpClientResponse conflict = await api.get('/core/e2e/conflict');
       expect(conflict.statusCode, 409);
       expect(api.json(conflict), <String, dynamic>{
         'code': 'conflict',
         'message': 'The name is taken',
       });
 
-      http.Response retry = await api.get('/core/e2e/retry');
+      http.DoxHttpClientResponse retry = await api.get('/core/e2e/retry');
       expect(retry.statusCode, 503);
       expect(retry.headers['retry-after'], '60');
       expect(api.json(retry), <String, dynamic>{
@@ -486,11 +511,14 @@ void core310Tests(Api api) {
     });
 
     test('401 and 403 keep their JSON shape', () async {
-      http.Response guest = await api.get('/api/auth/me');
+      http.DoxHttpClientResponse guest = await api.get('/api/auth/me');
       expect(guest.statusCode, 401);
       expect(api.json(guest)['code'], 'unauthorized');
 
-      http.Response key = await api.get('/api/system/env', withKey: false);
+      http.DoxHttpClientResponse key = await api.get(
+        '/api/system/env',
+        withKey: false,
+      );
       expect(key.statusCode, 403);
       expect(api.json(key)['message'], 'invalid api key');
     });
@@ -500,7 +528,7 @@ void core310Tests(Api api) {
     String themeValue = '';
 
     setUpAll(() async {
-      http.Response res = await api.get('/api/system/cookie');
+      http.DoxHttpClientResponse res = await api.get('/api/system/cookie');
       themeValue = res.headers['set-cookie']!
           .split(';')
           .first
@@ -518,7 +546,7 @@ void core310Tests(Api api) {
     Future<Browser> webLogin() async {
       Browser browser = Browser(api);
       await browser.send('GET', '/ping', <String, String>{});
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/web-auth/login',
         <String, String>{'Content-Type': 'application/json'},
@@ -552,7 +580,7 @@ void core310Tests(Api api) {
         '%E2%9C%93',
         'a' * 3000,
       ]) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/api/system/cookie/read',
           headers: <String, String>{
             'Cookie': '${AppConstants.themeCookie}=$value',
@@ -562,7 +590,7 @@ void core310Tests(Api api) {
         expect(api.json(res)['theme'], isNull, reason: value);
       }
       // the same cookie twice: the good one is still read, no 500
-      http.Response twice = await api.get(
+      http.DoxHttpClientResponse twice = await api.get(
         '/api/system/cookie/read',
         headers: <String, String>{
           'Cookie':
@@ -600,12 +628,12 @@ void core310Tests(Api api) {
     test('a changed session cookie on a guarded page is 401', () async {
       Browser web = await webLogin();
       String raw = web.cookies['dox_session']!;
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/web-auth/me',
         headers: <String, String>{'Cookie': 'dox_session=${raw}x'},
       );
       expect(res.statusCode, 401);
-      http.Response ok = await web.send(
+      http.DoxHttpClientResponse ok = await web.send(
         'GET',
         '/web-auth/me',
         <String, String>{},
@@ -617,7 +645,7 @@ void core310Tests(Api api) {
       Browser browser = Browser(api);
       await browser.send('GET', '/ping', <String, String>{});
       for (String token in <String>['wrong', '', 'é']) {
-        http.Response res = await api.send(
+        http.DoxHttpClientResponse res = await api.send(
           'POST',
           '/web-auth/login',
           headers: <String, String>{
@@ -637,7 +665,7 @@ void core310Tests(Api api) {
     test('after logout, fromCookie of the old cookie is no login', () async {
       Browser web = await webLogin();
       String raw = web.cookies['dox_session']!;
-      http.Response out = await web.send(
+      http.DoxHttpClientResponse out = await web.send(
         'POST',
         '/web-auth/logout',
         <String, String>{'Content-Type': 'application/json'},
@@ -651,7 +679,7 @@ void core310Tests(Api api) {
 
     test('signed url: works as made, any change gives 403', () async {
       String url = api.json(await api.get('/core/e2e/sign/5'))['url'];
-      http.Response ok = await api.get(url);
+      http.DoxHttpClientResponse ok = await api.get(url);
       expect(api.json(ok), <String, dynamic>{'id': '5'});
 
       String sig = Uri.parse(url).queryParameters['signature']!;
@@ -668,7 +696,7 @@ void core310Tests(Api api) {
         url.replaceFirst('?', '?x=1&'),
         '$url&signature=abc',
       ]) {
-        http.Response res = await api.get(bad);
+        http.DoxHttpClientResponse res = await api.get(bad);
         expect(res.statusCode, 403, reason: bad);
         expect(api.json(res)['message'], 'Invalid signature', reason: bad);
       }
@@ -690,7 +718,7 @@ void core310Tests(Api api) {
     String jwt = '';
 
     Future<String> login({String path = '/api/auth/login'}) async {
-      http.Response res = await api.post(path, <String, dynamic>{
+      http.DoxHttpClientResponse res = await api.post(path, <String, dynamic>{
         'email': 'core310@mail.com',
         'password': 'secret123',
       });
@@ -699,7 +727,7 @@ void core310Tests(Api api) {
     }
 
     Future<int> status(String path, String? auth) async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         path,
         headers: <String, String>{'Authorization': ?auth},
       );
@@ -708,7 +736,7 @@ void core310Tests(Api api) {
     }
 
     setUpAll(() async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Core Auth',
@@ -872,7 +900,7 @@ void core310Tests(Api api) {
         expect(await status('/api/tokens', 'Bearer $value'), 401);
 
         // AuthMiddleware(optional: true): the expired token is a guest
-        http.Response guest = await api.get(
+        http.DoxHttpClientResponse guest = await api.get(
           '/core/e2e/token-whoami',
           headers: <String, String>{'Authorization': 'Bearer $value'},
         );
@@ -925,13 +953,13 @@ void core310Tests(Api api) {
       String token = (await Auth(
         guard: 'tokens',
       ).createAccessToken(user, name: 'who')).value!;
-      http.Response me = await api.get(
+      http.DoxHttpClientResponse me = await api.get(
         '/core/e2e/token-whoami',
         headers: <String, String>{'Authorization': 'Bearer $token'},
       );
       expect('${api.json(me)['id']}', '${user.id}');
       // a JWT on the tokens guard is a guest, not a 401
-      http.Response other = await api.get(
+      http.DoxHttpClientResponse other = await api.get(
         '/core/e2e/token-whoami',
         headers: <String, String>{'Authorization': 'Bearer $jwt'},
       );
@@ -940,11 +968,14 @@ void core310Tests(Api api) {
     });
 
     test('GuestMiddleware(redirectTo:) sends a user away', () async {
-      http.Response guest = await api.send('GET', '/core/e2e/guest-redirect');
+      http.DoxHttpClientResponse guest = await api.send(
+        'GET',
+        '/core/e2e/guest-redirect',
+      );
       expect(guest.statusCode, 200);
       expect(api.json(guest), <String, dynamic>{'page': 'guest'});
 
-      http.Response user = await api.send(
+      http.DoxHttpClientResponse user = await api.send(
         'GET',
         '/core/e2e/guest-redirect',
         headers: <String, String>{'Authorization': 'Bearer $jwt'},
@@ -963,10 +994,10 @@ void core310Tests(Api api) {
     });
 
     test('a JWT still works after a failed login of the same user', () async {
-      http.Response bad = await api.post('/api/auth/login', <String, dynamic>{
-        'email': 'core310@mail.com',
-        'password': 'wrong',
-      });
+      http.DoxHttpClientResponse bad = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': 'core310@mail.com', 'password': 'wrong'},
+      );
       expect(bad.statusCode, 401);
       expect(await status('/api/auth/me', 'Bearer $jwt'), 200);
     });
@@ -1162,10 +1193,10 @@ void core310Tests(Api api) {
 
     setUpAll(() async {
       await registerUser(api, 'Core Socket', email);
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       expect(res.statusCode, 200, reason: res.body);
       jwt = api.json(res)['token'];
     });
@@ -1248,7 +1279,7 @@ void core310Tests(Api api) {
     test('a session cookie after logout is Unauthorized', () async {
       Browser browser = Browser(api);
       await browser.send('GET', '/ping', <String, String>{});
-      http.Response login = await browser.send(
+      http.DoxHttpClientResponse login = await browser.send(
         'POST',
         '/web-auth/login',
         <String, String>{'Content-Type': 'application/json'},
@@ -1262,7 +1293,7 @@ void core310Tests(Api api) {
       };
       expect(await connectError(headers: headers), isNull);
 
-      http.Response out = await browser.send(
+      http.DoxHttpClientResponse out = await browser.send(
         'POST',
         '/web-auth/logout',
         <String, String>{'Content-Type': 'application/json'},
@@ -1336,14 +1367,16 @@ void core310Tests(Api api) {
     test('Route.staticFiles outside a Router works in every isolate', () async {
       // a new connection each time, so the isolates take turns
       for (int i = 0; i < 60; i++) {
-        http.Response res = await child.get('/e2e-static/hello.txt');
+        http.DoxHttpClientResponse res = await child.get(
+          '/e2e-static/hello.txt',
+        );
         expect(res.statusCode, 200, reason: 'request $i');
         expect(res.body, 'hello static\n');
       }
     });
 
     test('40 requests at once: static files, routes and a JWT', () async {
-      http.Response login = await child.post(
+      http.DoxHttpClientResponse login = await child.post(
         '/api/auth/login',
         <String, dynamic>{'email': email, 'password': 'secret123'},
       );
@@ -1353,14 +1386,15 @@ void core310Tests(Api api) {
         'Authorization': 'Bearer $jwt',
       };
 
-      List<Future<http.Response>> calls = <Future<http.Response>>[];
+      List<Future<http.DoxHttpClientResponse>> calls =
+          <Future<http.DoxHttpClientResponse>>[];
       for (int i = 0; i < 10; i++) {
         calls.add(child.get('/e2e-static/hello.txt'));
         calls.add(child.get('/core/assets/hello.txt'));
         calls.add(child.get('/core/e2e/files/f$i'));
         calls.add(child.get('/api/auth/me', headers: bearer));
       }
-      List<http.Response> all = await Future.wait(calls);
+      List<http.DoxHttpClientResponse> all = await Future.wait(calls);
       for (int i = 0; i < all.length; i++) {
         expect(all[i].statusCode, 200, reason: 'call $i: ${all[i].body}');
       }
@@ -1370,7 +1404,7 @@ void core310Tests(Api api) {
 
     test('a JWT logout stops the token in every isolate', () async {
       Future<String> login() async {
-        http.Response res = await child.post(
+        http.DoxHttpClientResponse res = await child.post(
           '/api/auth/login',
           <String, dynamic>{'email': email, 'password': 'secret123'},
         );
@@ -1379,18 +1413,18 @@ void core310Tests(Api api) {
 
       String gone = await login();
       String kept = await login();
-      http.Response out = await http.post(
+      http.DoxHttpClientResponse out = await http.post(
         child.uri('/api/auth/logout'),
         headers: <String, String>{'Authorization': 'Bearer $gone'},
       );
       expect(out.statusCode, 200, reason: out.body);
       for (int i = 0; i < 15; i++) {
-        http.Response a = await child.get(
+        http.DoxHttpClientResponse a = await child.get(
           '/api/auth/me',
           headers: <String, String>{'Authorization': 'Bearer $gone'},
         );
         expect(a.statusCode, 401, reason: 'revoked, request $i');
-        http.Response b = await child.get(
+        http.DoxHttpClientResponse b = await child.get(
           '/api/auth/me',
           headers: <String, String>{'Authorization': 'Bearer $kept'},
         );
@@ -1401,7 +1435,7 @@ void core310Tests(Api api) {
     test('a session login and logout count in every isolate', () async {
       Browser browser = Browser(child);
       await browser.send('GET', '/ping', <String, String>{});
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/web-auth/login',
         <String, String>{'Content-Type': 'application/json'},
@@ -1409,7 +1443,7 @@ void core310Tests(Api api) {
       );
       expect(res.statusCode, 200, reason: res.body);
       for (int i = 0; i < 15; i++) {
-        http.Response me = await browser.send(
+        http.DoxHttpClientResponse me = await browser.send(
           'GET',
           '/web-auth/me',
           <String, String>{},
@@ -1421,7 +1455,7 @@ void core310Tests(Api api) {
         'Content-Type': 'application/json',
       }, '{}');
       for (int i = 0; i < 15; i++) {
-        http.Response me = await child.get(
+        http.DoxHttpClientResponse me = await child.get(
           '/web-auth/me',
           headers: <String, String>{'Cookie': old},
         );
@@ -1430,7 +1464,7 @@ void core310Tests(Api api) {
     });
 
     test('a revoked access token stops in every isolate', () async {
-      http.Response login = await child.post(
+      http.DoxHttpClientResponse login = await child.post(
         '/api/tokens/login',
         <String, dynamic>{'email': email, 'password': 'secret123'},
       );
@@ -1444,7 +1478,7 @@ void core310Tests(Api api) {
           200,
         );
       }
-      http.Response out = await http.delete(
+      http.DoxHttpClientResponse out = await http.delete(
         child.uri('/api/tokens/current'),
         headers: bearer,
       );
@@ -1496,11 +1530,14 @@ String b64(String text) {
 
 /// Registers a user with the password `secret123`.
 Future<void> registerUser(Api api, String name, String email) async {
-  http.Response res = await api.post('/api/auth/register', <String, dynamic>{
-    'name': name,
-    'email': email,
-    'password': 'secret123',
-    'password_confirmation': 'secret123',
-  });
+  http.DoxHttpClientResponse res = await api.post(
+    '/api/auth/register',
+    <String, dynamic>{
+      'name': name,
+      'email': email,
+      'password': 'secret123',
+      'password_confirmation': 'secret123',
+    },
+  );
   expect(res.statusCode, 201, reason: res.body);
 }

@@ -285,10 +285,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_http_client
-      sha256: "3230206cd345e4925d742ec2ec68e756e073290113dbd3a7dcdc1a1386cbcaab"
+      sha256: "a3fc60a79ace2d76bd00000559792806612252597e7702878d2d1e8ae177c338"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.9"
+    version: "0.0.10"
   dox_http_native:
     dependency: transitive
     description:
@@ -570,7 +570,7 @@ packages:
     source: hosted
     version: "2.2.0"
   http:
-    dependency: "direct dev"
+    dependency: transitive
     description:
       name: http
       sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"

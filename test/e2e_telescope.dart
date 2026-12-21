@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
@@ -43,7 +43,9 @@ void _errorBatches() {
     test('a slow failing request keeps its query, also when a fast one '
         'ends first', () async {
       String since = await _lastSequence();
-      Future<http.Response> slow = app.get('/tel/slow-fail?run=$run-slow');
+      Future<http.DoxHttpClientResponse> slow = app.get(
+        '/tel/slow-fail?run=$run-slow',
+      );
       await Future<void>.delayed(Duration(milliseconds: 50));
       expect((await app.get('/tel/boom?run=$run-fast')).statusCode, 500);
       expect((await app.get('/ping')).statusCode, 200);
@@ -97,7 +99,7 @@ void _productionLike() {
 
     test('a monitored tag is kept; the last entries survive the '
         'shutdown', () async {
-      http.Response monitor = await app.child.send(
+      http.DoxHttpClientResponse monitor = await app.child.send(
         'POST',
         '/telescope/monitoring',
         headers: <String, String>{
@@ -115,7 +117,9 @@ void _productionLike() {
       // most 60 rounds
       Set<String> answered = <String>{};
       for (int i = 0; i < 60 && (i < 12 || answered.length < 2); i++) {
-        http.Response keep = await app.get('/tel/watch?run=$run-keep&n=$i');
+        http.DoxHttpClientResponse keep = await app.get(
+          '/tel/watch?run=$run-keep&n=$i',
+        );
         expect(keep.statusCode, 200);
         answered.add(keep.body);
         expect(
@@ -216,8 +220,10 @@ class _TelescopeApp {
     );
   }
 
-  Future<http.Response> get(String path, [Map<String, String>? headers]) =>
-      child.send('GET', path, headers: headers ?? <String, String>{});
+  Future<http.DoxHttpClientResponse> get(
+    String path, [
+    Map<String, String>? headers,
+  ]) => child.send('GET', path, headers: headers ?? <String, String>{});
 }
 
 /// the rows of `telescope_entries` whose content has [text]. Waits up to
@@ -290,11 +296,13 @@ void _telescopeGroup(bool groups) {
     test('a route with two queries and an error: one request, two queries '
         'and the exception, on every isolate', () async {
       // 9 requests on new connections: the isolates share them
-      List<http.Response> answers = await Future.wait(<Future<http.Response>>[
-        for (int i = 0; i < 9; i++)
-          app.get('/tel/boom?run=$run-$i&token=SECRETQ$i'),
-      ]);
-      for (http.Response res in answers) {
+      List<http.DoxHttpClientResponse> answers = await Future.wait(
+        <Future<http.DoxHttpClientResponse>>[
+          for (int i = 0; i < 9; i++)
+            app.get('/tel/boom?run=$run-$i&token=SECRETQ$i'),
+        ],
+      );
+      for (http.DoxHttpClientResponse res in answers) {
         expect(res.statusCode, 500, reason: res.body);
       }
       List<Map<String, dynamic>> requests = await _entries(
@@ -332,10 +340,10 @@ void _telescopeGroup(bool groups) {
 
       // the dashboard shows it
       Map<String, dynamic> first = requests.first;
-      http.Response list = await app.get('/telescope/requests');
+      http.DoxHttpClientResponse list = await app.get('/telescope/requests');
       expect(list.statusCode, 200);
       expect(list.body, contains('/tel/boom?run=$run-'));
-      http.Response detail = await app.get(
+      http.DoxHttpClientResponse detail = await app.get(
         '/telescope/requests/${first['uuid']}',
       );
       expect(detail.statusCode, 200);
@@ -350,13 +358,15 @@ void _telescopeGroup(bool groups) {
         File('$dir/requests-$mode.html').writeAsStringSync(list.body);
         File('$dir/request-detail-$mode.html').writeAsStringSync(detail.body);
       }
-      http.Response errorsPage = await app.get('/telescope/exceptions');
+      http.DoxHttpClientResponse errorsPage = await app.get(
+        '/telescope/exceptions',
+      );
       // the same error at the same place: one family, counted
       expect(errorsPage.body, matches(RegExp(r'>([1-9][0-9]+|9) times<')));
     });
 
     test('the password and the Authorization header are hidden', () async {
-      http.Response res = await app.child.send(
+      http.DoxHttpClientResponse res = await app.child.send(
         'POST',
         '/tel/login',
         headers: <String, String>{
@@ -381,7 +391,7 @@ void _telescopeGroup(bool groups) {
       expect(c['response']['password'], '********');
       expect(c['headers']['authorization'], '********');
       expect(c['headers']['cookie'], '********');
-      http.Response page = await app.get(
+      http.DoxHttpClientResponse page = await app.get(
         '/telescope/requests/${rows.single['uuid']}',
       );
       expect(page.statusCode, 200);
@@ -390,7 +400,7 @@ void _telescopeGroup(bool groups) {
     });
 
     test('a dispatched job shows up with its queries and its model', () async {
-      http.Response res = await app.get('/tel/dispatch?run=$run');
+      http.DoxHttpClientResponse res = await app.get('/tel/dispatch?run=$run');
       expect(res.statusCode, 200, reason: res.body);
       // the worker is another process: it records into the same table
       ProcessResult worker = await Process.run(
@@ -437,7 +447,7 @@ void _telescopeGroup(bool groups) {
       List<Map<String, dynamic>> models = await _batch(batch, 'models');
       expect(_content(models.single)['model'], 'Tag');
       expect(_content(models.single)['action'], 'created');
-      http.Response page = await app.get(
+      http.DoxHttpClientResponse page = await app.get(
         '/telescope/jobs/${jobs.last['uuid']}',
       );
       expect(page.statusCode, 200);
@@ -446,7 +456,7 @@ void _telescopeGroup(bool groups) {
     });
 
     test('models, cache and mail of a request', () async {
-      http.Response res = await app.get('/tel/watch?run=$run');
+      http.DoxHttpClientResponse res = await app.get('/tel/watch?run=$run');
       expect(res.statusCode, 200, reason: res.body);
       List<Map<String, dynamic>> req = await _entries(
         'requests',
@@ -465,7 +475,7 @@ void _telescopeGroup(bool groups) {
       );
       List<Map<String, dynamic>> mail = await _batch(batch, 'mail');
       expect(_content(mail.single)['to'], 'tel-$run@x.com');
-      http.Response page = await app.get(
+      http.DoxHttpClientResponse page = await app.get(
         '/telescope/mail/${mail.single['uuid']}',
       );
       expect(page.statusCode, 200);
@@ -507,7 +517,9 @@ void _telescopeGroup(bool groups) {
     test('a session id and its data are never stored', () async {
       String since = await _lastSequence();
       // the cache session driver, on the redis store
-      http.Response first = await app.get('/core/e32x/session-count');
+      http.DoxHttpClientResponse first = await app.get(
+        '/core/e32x/session-count',
+      );
       String? cookie = first.headers['set-cookie']?.split(';').first;
       expect(cookie, isNotNull);
       await app.get('/core/e32x/session-count', <String, String>{

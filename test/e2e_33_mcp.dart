@@ -7,7 +7,7 @@ import 'package:dox_mcp/dox_mcp.dart';
 import 'package:dox_test/app/mcp/mcp_oauth_parts.dart';
 import 'package:dox_test/config/env.dart';
 import 'package:dox_test/config/mcp.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_core.dart' show registerUser;
@@ -27,7 +27,7 @@ void mcpTests(Api api) {
     setUpAll(mcp.login);
 
     test('initialize gives 200, a session id and 2025-11-25', () async {
-      http.Response res = await mcp.initialize('Ann');
+      http.DoxHttpClientResponse res = await mcp.initialize('Ann');
       expect(res.statusCode, 200, reason: res.body);
       expect(res.headers['mcp-session-id'], isNotEmpty);
       Map<String, dynamic> result = mcp.json(res)['result'];
@@ -37,7 +37,7 @@ void mcpTests(Api api) {
 
     test('tools/list works with the session, 400 without', () async {
       String session = await mcp.session('Ann');
-      http.Response ok = await mcp.post(
+      http.DoxHttpClientResponse ok = await mcp.post(
         'Ann',
         mcp.rpc('tools/list'),
         session: session,
@@ -48,13 +48,16 @@ void mcpTests(Api api) {
         <String>[for (dynamic t in tools) t['name']],
         <String>['echo', 'delete_note', 'fail'],
       );
-      http.Response none = await mcp.post('Ann', mcp.rpc('tools/list'));
+      http.DoxHttpClientResponse none = await mcp.post(
+        'Ann',
+        mcp.rpc('tools/list'),
+      );
       expect(none.statusCode, 400);
     });
 
     test('a tool gets the user of the request', () async {
       String session = await mcp.session('Ann');
-      http.Response res = await mcp.post(
+      http.DoxHttpClientResponse res = await mcp.post(
         'Ann',
         mcp.call('echo', <String, dynamic>{'text': 'hi'}),
         session: session,
@@ -64,7 +67,7 @@ void mcpTests(Api api) {
 
     test("another user's session id gives 404", () async {
       String session = await mcp.session('Ann');
-      http.Response res = await mcp.post(
+      http.DoxHttpClientResponse res = await mcp.post(
         'Bob',
         mcp.rpc('tools/list'),
         session: session,
@@ -73,7 +76,7 @@ void mcpTests(Api api) {
     });
 
     test('without a token: 401 from AuthMiddleware', () async {
-      http.Response res = await http.post(
+      http.DoxHttpClientResponse res = await http.post(
         api.uri('/mcp'),
         headers: <String, String>{'Content-Type': 'application/json'},
         body: jsonEncode(mcp.rpc('tools/list')),
@@ -86,10 +89,14 @@ void mcpTests(Api api) {
       List<Map<String, dynamic>> big = <Map<String, dynamic>>[
         for (int i = 0; i < 51; i++) mcp.rpc('ping', id: i),
       ];
-      http.Response tooBig = await mcp.post('Ann', big, session: session);
+      http.DoxHttpClientResponse tooBig = await mcp.post(
+        'Ann',
+        big,
+        session: session,
+      );
       expect(tooBig.statusCode, 400);
       expect(mcp.json(tooBig)['error']['code'], -32600);
-      http.Response ok = await mcp.post(
+      http.DoxHttpClientResponse ok = await mcp.post(
         'Ann',
         big.sublist(0, 50),
         session: session,
@@ -99,14 +106,14 @@ void mcpTests(Api api) {
     });
 
     test('GET gives 405, DELETE ends the session with 200', () async {
-      http.Response get = await http.get(
+      http.DoxHttpClientResponse get = await http.get(
         api.uri('/mcp'),
         headers: mcp.auth('Ann'),
       );
       expect(get.statusCode, 405);
       expect(get.headers['allow'], 'POST, DELETE');
       String session = await mcp.session('Ann');
-      http.Response del = await http.delete(
+      http.DoxHttpClientResponse del = await http.delete(
         api.uri('/mcp'),
         headers: <String, String>{
           ...mcp.auth('Ann'),
@@ -118,7 +125,7 @@ void mcpTests(Api api) {
 
     test('a question tool tells an old client to update', () async {
       String session = await mcp.session('Ann');
-      http.Response res = await mcp.post(
+      http.DoxHttpClientResponse res = await mcp.post(
         'Ann',
         mcp.call('delete_note', <String, dynamic>{'id': 1}),
         session: session,
@@ -133,7 +140,10 @@ void mcpTests(Api api) {
     setUpAll(mcp.login);
 
     test('server/discover lists the versions, no session', () async {
-      http.Response res = await mcp.stateless('Ann', 'server/discover');
+      http.DoxHttpClientResponse res = await mcp.stateless(
+        'Ann',
+        'server/discover',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(res.headers['mcp-session-id'], isNull);
       Map<String, dynamic> result = mcp.json(res)['result'];
@@ -147,7 +157,7 @@ void mcpTests(Api api) {
     });
 
     test('tools/call works without initialize', () async {
-      http.Response res = await mcp.stateless(
+      http.DoxHttpClientResponse res = await mcp.stateless(
         'Ann',
         'tools/call',
         params: <String, dynamic>{
@@ -161,7 +171,7 @@ void mcpTests(Api api) {
     test('a notification gives 202 and no body', () async {
       Map<String, dynamic> body = mcp.statelessBody('notifications/initialized')
         ..remove('id');
-      http.Response res = await mcp.post(
+      http.DoxHttpClientResponse res = await mcp.post(
         'Ann',
         body,
         headers: mcp.statelessHeaders('notifications/initialized'),
@@ -171,7 +181,7 @@ void mcpTests(Api api) {
     });
 
     test('a missing Mcp-Method header gives 400 -32020', () async {
-      http.Response res = await mcp.stateless(
+      http.DoxHttpClientResponse res = await mcp.stateless(
         'Ann',
         'tools/list',
         dropHeader: 'Mcp-Method',
@@ -181,7 +191,7 @@ void mcpTests(Api api) {
     });
 
     test('an unknown version gives -32022 with data.supported', () async {
-      http.Response res = await mcp.stateless(
+      http.DoxHttpClientResponse res = await mcp.stateless(
         'Ann',
         'tools/list',
         version: '2099-01-01',
@@ -194,7 +204,7 @@ void mcpTests(Api api) {
 
     test('a batch gives 400', () async {
       Map<String, dynamic> one = mcp.statelessBody('tools/list');
-      http.Response res = await mcp.post('Ann', <Object>[
+      http.DoxHttpClientResponse res = await mcp.post('Ann', <Object>[
         one,
         one,
       ], headers: mcp.statelessHeaders('tools/list'));
@@ -203,19 +213,22 @@ void mcpTests(Api api) {
     });
 
     test('Origin: another site 403, own site and none 200', () async {
-      http.Response evil = await mcp.stateless(
+      http.DoxHttpClientResponse evil = await mcp.stateless(
         'Ann',
         'tools/list',
         extra: <String, String>{'Origin': 'https://evil.example'},
       );
       expect(evil.statusCode, 403);
-      http.Response own = await mcp.stateless(
+      http.DoxHttpClientResponse own = await mcp.stateless(
         'Ann',
         'tools/list',
         extra: <String, String>{'Origin': env.appUrl},
       );
       expect(own.statusCode, 200, reason: own.body);
-      http.Response none = await mcp.stateless('Ann', 'tools/list');
+      http.DoxHttpClientResponse none = await mcp.stateless(
+        'Ann',
+        'tools/list',
+      );
       expect(none.statusCode, 200);
     });
 
@@ -224,7 +237,7 @@ void mcpTests(Api api) {
       'production',
       () async {
         Map<String, dynamic> params = <String, dynamic>{'name': 'fail'};
-        http.Response dev = await mcp.stateless(
+        http.DoxHttpClientResponse dev = await mcp.stateless(
           'Ann',
           'tools/call',
           params: params,
@@ -234,7 +247,7 @@ void mcpTests(Api api) {
         String? before = Env().env['APP_ENV'];
         Env().env['APP_ENV'] = 'production';
         try {
-          http.Response prod = await mcp.stateless(
+          http.DoxHttpClientResponse prod = await mcp.stateless(
             'Ann',
             'tools/call',
             params: params,
@@ -270,7 +283,7 @@ void mcpTests(Api api) {
       expect(requests[key]['method'], 'elicitation/create');
       expect(requests[key]['params']['message'], 'Delete this note?');
 
-      http.Response second = await mcp.answer(
+      http.DoxHttpClientResponse second = await mcp.answer(
         'Ann',
         7,
         first['requestState'],
@@ -289,7 +302,7 @@ void mcpTests(Api api) {
       String tampered =
           state.substring(0, state.length - 1) + (last == 'A' ? 'B' : 'A');
 
-      List<http.Response> bad = <http.Response>[
+      List<http.DoxHttpClientResponse> bad = <http.DoxHttpClientResponse>[
         await mcp.answer('Ann', 8, tampered, key),
         // other arguments
         await mcp.answer('Ann', 9, state, key),
@@ -298,13 +311,13 @@ void mcpTests(Api api) {
         // another user
         await mcp.answer('Bob', 8, state, key),
       ];
-      for (http.Response res in bad) {
+      for (http.DoxHttpClientResponse res in bad) {
         expect(mcp.json(res)['error']['code'], -32602, reason: res.body);
       }
     });
 
     test('a client with no elicitation gets 400 -32021', () async {
-      http.Response res = await mcp.stateless(
+      http.DoxHttpClientResponse res = await mcp.stateless(
         'Ann',
         'tools/call',
         params: <String, dynamic>{
@@ -319,7 +332,7 @@ void mcpTests(Api api) {
     });
 
     test('a client with elicitation is asked', () async {
-      http.Response res = await mcp.stateless(
+      http.DoxHttpClientResponse res = await mcp.stateless(
         'Ann',
         'tools/call',
         params: <String, dynamic>{
@@ -353,7 +366,11 @@ void mcpTests(Api api) {
       };
     }
 
-    Future<http.Response> consent(String path, String id, String uri) {
+    Future<http.DoxHttpClientResponse> consent(
+      String path,
+      String id,
+      String uri,
+    ) {
       return http.get(
         api
             .uri('/mcp-consent/$path')
@@ -367,12 +384,12 @@ void mcpTests(Api api) {
       );
     }
 
-    Future<http.Response> tokenCall(Map<String, String> body) {
+    Future<http.DoxHttpClientResponse> tokenCall(Map<String, String> body) {
       return http.post(api.uri('/oauth/token'), body: body);
     }
 
     Future<String> approve(String id) async {
-      http.Response res = await http.post(
+      http.DoxHttpClientResponse res = await http.post(
         api.uri('/mcp-consent/approve'),
         headers: mcp.auth('Ann'),
         body: jsonEncode(<String, dynamic>{
@@ -393,7 +410,7 @@ void mcpTests(Api api) {
     });
 
     test('discovery says documents are supported', () async {
-      http.Response res = await http.get(
+      http.DoxHttpClientResponse res = await http.get(
         api.uri('/.well-known/oauth-authorization-server'),
       );
       expect(res.statusCode, 200);
@@ -403,7 +420,11 @@ void mcpTests(Api api) {
     });
 
     test('verify, approve, token (PKCE), and the code works once', () async {
-      http.Response check = await consent('verify', docUrl, redirect);
+      http.DoxHttpClientResponse check = await consent(
+        'verify',
+        docUrl,
+        redirect,
+      );
       expect(check.statusCode, 200, reason: check.body);
       expect(mcp.json(check), <String, dynamic>{
         'name': 'E2E Client',
@@ -418,20 +439,20 @@ void mcpTests(Api api) {
         'client_id': docUrl,
         'redirect_uri': redirect,
       };
-      http.Response token = await tokenCall(body);
+      http.DoxHttpClientResponse token = await tokenCall(body);
       expect(token.statusCode, 200, reason: token.body);
       String access = mcp.json(token)['access_token'];
       expect(mcpTokens.subjects[access], '${mcp.ids['Ann']}');
       expect(token.headers['cache-control'], 'no-store');
 
-      http.Response again = await tokenCall(body);
+      http.DoxHttpClientResponse again = await tokenCall(body);
       expect(again.statusCode, 400);
       expect(mcp.json(again)['error'], 'invalid_grant');
     });
 
     test('a wrong verifier gives invalid_grant', () async {
       String code = await approve(docUrl);
-      http.Response res = await tokenCall(<String, String>{
+      http.DoxHttpClientResponse res = await tokenCall(<String, String>{
         'grant_type': 'authorization_code',
         'code': code,
         'code_verifier': 'w' * 50,
@@ -450,14 +471,14 @@ void mcpTests(Api api) {
         doc(secret, extra: <String, dynamic>{'client_secret': 'x'}),
       );
       for (String url in <String>[moved, secret]) {
-        http.Response res = await consent('verify', url, redirect);
+        http.DoxHttpClientResponse res = await consent('verify', url, redirect);
         expect(res.statusCode, 400);
         expect(mcp.json(res)['error'], 'invalid_client', reason: url);
       }
     });
 
     test('a client secret in the token request gives 401', () async {
-      http.Response res = await tokenCall(<String, String>{
+      http.DoxHttpClientResponse res = await tokenCall(<String, String>{
         'grant_type': 'authorization_code',
         'code': 'any-code',
         'code_verifier': verifier,
@@ -470,7 +491,7 @@ void mcpTests(Api api) {
     });
 
     test('a redirect not in the document gives invalid_request', () async {
-      http.Response res = await consent(
+      http.DoxHttpClientResponse res = await consent(
         'verify',
         docUrl,
         'https://evil.example/callback',
@@ -479,13 +500,13 @@ void mcpTests(Api api) {
     });
 
     test('a loopback redirect may use any port, only for documents', () async {
-      http.Response other = await consent(
+      http.DoxHttpClientResponse other = await consent(
         'verify',
         docUrl,
         'http://127.0.0.1:5999/callback',
       );
       expect(other.statusCode, 200, reason: other.body);
-      http.Response path = await consent(
+      http.DoxHttpClientResponse path = await consent(
         'verify',
         docUrl,
         'http://127.0.0.1:5999/other',
@@ -493,7 +514,7 @@ void mcpTests(Api api) {
       expect(mcp.json(path)['error'], 'invalid_request');
 
       // a signed (registered) client stays exact, and has no host
-      http.Response reg = await http.post(
+      http.DoxHttpClientResponse reg = await http.post(
         api.uri('/oauth/register'),
         headers: <String, String>{'Content-Type': 'application/json'},
         body: jsonEncode(<String, dynamic>{
@@ -503,12 +524,16 @@ void mcpTests(Api api) {
       );
       expect(reg.statusCode, 201, reason: reg.body);
       String signed = mcp.json(reg)['client_id'];
-      http.Response exact = await consent('verify', signed, redirect);
+      http.DoxHttpClientResponse exact = await consent(
+        'verify',
+        signed,
+        redirect,
+      );
       expect(mcp.json(exact), <String, dynamic>{
         'name': 'Old Client',
         'host': null,
       });
-      http.Response port = await consent(
+      http.DoxHttpClientResponse port = await consent(
         'verify',
         signed,
         'http://127.0.0.1:5999/callback',
@@ -519,15 +544,15 @@ void mcpTests(Api api) {
     test('old checkClient and deny work for a document once loaded', () async {
       String url = 'https://client.example/sync.json';
       fetcher.serve(url, doc(url));
-      http.Response first = await consent('check', url, redirect);
+      http.DoxHttpClientResponse first = await consent('check', url, redirect);
       expect(mcp.json(first)['error'], 'invalid_client');
       // the first call started the load
       await Future<void>.delayed(Duration(milliseconds: 100));
-      http.Response second = await consent('check', url, redirect);
+      http.DoxHttpClientResponse second = await consent('check', url, redirect);
       expect(second.statusCode, 200, reason: second.body);
       expect(mcp.json(second)['host'], 'client.example');
 
-      http.Response denied = await consent('deny', url, redirect);
+      http.DoxHttpClientResponse denied = await consent('deny', url, redirect);
       expect(denied.statusCode, 200, reason: denied.body);
       Uri back = Uri.parse(mcp.json(denied)['redirect']);
       expect(back.queryParameters['error'], 'access_denied');
@@ -537,7 +562,7 @@ void mcpTests(Api api) {
     test('a failing URL is loaded once, then the failure is kept', () async {
       String url = 'https://client.example/missing.json';
       for (int i = 0; i < 3; i++) {
-        http.Response res = await consent('verify', url, redirect);
+        http.DoxHttpClientResponse res = await consent('verify', url, redirect);
         expect(mcp.json(res)['error'], 'invalid_client');
       }
       expect(fetcher.calls.where((String c) => c == url), hasLength(1));
@@ -581,10 +606,10 @@ class McpCalls {
     for (String name in <String>['Ann', 'Bob']) {
       String email = 'mcp.${name.toLowerCase()}@mail.com';
       await registerUser(api, 'Mcp $name', email);
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       expect(res.statusCode, 200, reason: res.body);
       api.tokens['mcp$name'] = json(res)['token'];
       ids[name] = json(res)['user']['id'] as int;
@@ -619,7 +644,7 @@ class McpCalls {
     );
   }
 
-  Future<http.Response> post(
+  Future<http.DoxHttpClientResponse> post(
     String user,
     Object body, {
     String? session,
@@ -636,7 +661,7 @@ class McpCalls {
     );
   }
 
-  Future<http.Response> initialize(String user) {
+  Future<http.DoxHttpClientResponse> initialize(String user) {
     return post(
       user,
       rpc(
@@ -651,7 +676,7 @@ class McpCalls {
   }
 
   Future<String> session(String user) async {
-    http.Response res = await initialize(user);
+    http.DoxHttpClientResponse res = await initialize(user);
     return res.headers['mcp-session-id']!;
   }
 
@@ -687,7 +712,7 @@ class McpCalls {
     };
   }
 
-  Future<http.Response> stateless(
+  Future<http.DoxHttpClientResponse> stateless(
     String user,
     String method, {
     Map<String, dynamic>? params,
@@ -715,7 +740,7 @@ class McpCalls {
 
   /// Round 1 of delete_note: the `input_required` result.
   Future<Map<String, dynamic>> ask(String user, int id) async {
-    http.Response res = await stateless(
+    http.DoxHttpClientResponse res = await stateless(
       user,
       'tools/call',
       params: <String, dynamic>{
@@ -729,7 +754,7 @@ class McpCalls {
   }
 
   /// Round 2: call [tool] again with [state] and a yes for [key].
-  Future<http.Response> answer(
+  Future<http.DoxHttpClientResponse> answer(
     String user,
     int id,
     String state,
@@ -756,10 +781,10 @@ class McpCalls {
     );
   }
 
-  dynamic json(http.Response res) => jsonDecode(res.body);
+  dynamic json(http.DoxHttpClientResponse res) => jsonDecode(res.body);
 
   /// The first text of a tool result.
-  String text(http.Response res) {
+  String text(http.DoxHttpClientResponse res) {
     return json(res)['result']['content'][0]['text'] as String;
   }
 }
