@@ -69,9 +69,9 @@ jobs:
       # Postgres and Dart stable only. Run MySQL and SQLite on your machine
       # (see the README). Each server runs the suite in 3 shards at once.
       matrix:
-        # native: the default server. dox: dox_http_server (DOX_SERVER=dox,
-        # see lib/bootstrap.dart).
-        server: [native, dox]
+        # dox: the default server (dox_http_server). native: the server in
+        # Rust (dox_http_native). dox_core reads DOX_SERVER.
+        server: [dox, native]
         shard: [0, 1, 2]
     env:
       DB_CONNECTION: postgres
