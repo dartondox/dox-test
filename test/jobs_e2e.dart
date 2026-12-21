@@ -13,7 +13,7 @@ import 'package:dox_test/config/env.dart';
 import 'package:dox_test/config/mail.dart';
 import 'package:dox_test/config/queue.dart';
 import 'package:dox_test/config/schedule.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
@@ -36,7 +36,7 @@ void jobsE2e(Api api) {
     test('a Markdown mailable with a file reaches the inbox', () async {
       if (mailhog.skip(markTestSkipped)) return;
       var (int id, String email) = await jobs.newUser('Ann');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/mail/welcome/$id',
         <String, dynamic>{'mode': 'send'},
       );
@@ -65,7 +65,7 @@ void jobsE2e(Api api) {
       () async {
         if (mailhog.skip(markTestSkipped)) return;
         var (int id, String email) = await jobs.newUser('Fail Over');
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/mail/welcome/$id',
           <String, dynamic>{'mode': 'send', 'mailer': 'failover'},
         );
@@ -78,7 +78,7 @@ void jobsE2e(Api api) {
     test('Mail.queue: the queue worker sends the email', () async {
       if (mailhog.skip(markTestSkipped)) return;
       var (int id, String email) = await jobs.newUser('Queued');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/mail/welcome/$id',
         <String, dynamic>{'mode': 'queue'},
       );
@@ -99,7 +99,7 @@ void jobsE2e(Api api) {
     test('encrypt: true keeps the email out of the jobs table', () async {
       if (mailhog.skip(markTestSkipped)) return;
       var (int id, String email) = await jobs.newUser('Secret');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/mail/welcome/$id',
         <String, dynamic>{'mode': 'queue', 'encrypt': true},
       );
@@ -118,7 +118,7 @@ void jobsE2e(Api api) {
     test('a queued notification reaches the user', () async {
       if (mailhog.skip(markTestSkipped)) return;
       var (int id, String email) = await jobs.newUser('Noti');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/mail/account-ready/$id',
         <String, dynamic>{},
       );
@@ -281,7 +281,7 @@ void jobsE2e(Api api) {
         expect(await jobs.jobCount(), before);
 
         Queue.restore();
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/mail/welcome/$id',
           <String, dynamic>{'mode': 'queue'},
         );
@@ -292,7 +292,7 @@ void jobsE2e(Api api) {
 
     test('Mail.later: the worker does not send it before the delay', () async {
       var (int id, _) = await jobs.newUser('Later');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/mail/welcome/$id',
         <String, dynamic>{'mode': 'later', 'delay': 600},
       );
@@ -871,12 +871,15 @@ class JobsHelper {
     String email =
         '${name.toLowerCase().replaceAll(' ', '.')}.${stamp()}'
         '@jobs.dox-test.dev';
-    http.Response res = await api.post('/api/auth/register', <String, dynamic>{
-      'name': name,
-      'email': email,
-      'password': 'secret123',
-      'password_confirmation': 'secret123',
-    });
+    http.DoxHttpClientResponse res = await api.post(
+      '/api/auth/register',
+      <String, dynamic>{
+        'name': name,
+        'email': email,
+        'password': 'secret123',
+        'password_confirmation': 'secret123',
+      },
+    );
     expect(res.statusCode, 201, reason: res.body);
     return (api.json(res)['id'] as int, email);
   }
@@ -1041,7 +1044,7 @@ class MailHog {
   /// Is MailHog running? See [skip].
   Future<void> check() async {
     try {
-      http.Response res = await http
+      http.DoxHttpClientResponse res = await http
           .get(Uri.parse('$base/api/v2/messages?limit=1'))
           .timeout(Duration(seconds: 2));
       _up = res.statusCode == 200;
@@ -1062,7 +1065,7 @@ class MailHog {
 
   /// the emails sent to [email], newest first
   Future<List<MailHogMessage>> find(String email) async {
-    http.Response res = await http.get(
+    http.DoxHttpClientResponse res = await http.get(
       Uri.parse(
         '$base/api/v2/search?kind=to&query=${Uri.encodeQueryComponent(email)}',
       ),

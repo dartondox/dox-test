@@ -14,7 +14,7 @@ import 'package:dox_test/app/models/badge/badge.model.dart';
 import 'package:dox_test/app/models/user/user.model.dart';
 import 'package:dox_test/config/env.dart';
 import 'package:dox_test/constants/app_constants.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart' show Api;
@@ -139,16 +139,16 @@ void round2Tests(Api api) {
     int userId = 0;
 
     Future<String> login() async {
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': 'round2@mail.com',
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': 'round2@mail.com', 'password': 'secret123'},
+      );
       expect(res.statusCode, 200, reason: res.body);
       return api.json(res)['token'];
     }
 
     setUpAll(() async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Round Two',
@@ -187,7 +187,7 @@ void round2Tests(Api api) {
         expect(payload['jti'], isNotNull);
 
         // the app guard (no minimalPayload) still reads the id from `sub`
-        http.Response me = await api.get(
+        http.DoxHttpClientResponse me = await api.get(
           '/api/auth/me',
           headers: <String, String>{'Authorization': 'Bearer $token'},
         );
@@ -204,7 +204,7 @@ void round2Tests(Api api) {
 
     test('revokeAllTokens: old tokens stop, new ones work', () async {
       String before = await login();
-      http.Response ok = await api.get(
+      http.DoxHttpClientResponse ok = await api.get(
         '/api/auth/me',
         headers: <String, String>{'Authorization': 'Bearer $before'},
       );
@@ -214,7 +214,7 @@ void round2Tests(Api api) {
       // revokeAllTokens() still works (a known limit), so wait a second.
       await Future<void>.delayed(Duration(milliseconds: 1100));
       await Auth(guard: 'api').revokeAllTokens(userId);
-      http.Response gone = await api.get(
+      http.DoxHttpClientResponse gone = await api.get(
         '/api/auth/me',
         headers: <String, String>{'Authorization': 'Bearer $before'},
       );
@@ -222,7 +222,7 @@ void round2Tests(Api api) {
 
       await Future<void>.delayed(Duration(milliseconds: 1100));
       String after = await login();
-      http.Response again = await api.get(
+      http.DoxHttpClientResponse again = await api.get(
         '/api/auth/me',
         headers: <String, String>{'Authorization': 'Bearer $after'},
       );
@@ -367,13 +367,15 @@ void round2Tests(Api api) {
 
   group('3.1 round 2: dox_core routes', () {
     test('Route.fallback in a group with {tenant} in the prefix', () async {
-      http.Response home = await api.get('/core/t/acme/home');
+      http.DoxHttpClientResponse home = await api.get('/core/t/acme/home');
       expect(api.json(home), <String, dynamic>{
         'tenant': 'acme',
         'path': '/core/t/acme/home',
       });
 
-      http.Response other = await api.get('/core/t/acme/no/such/page');
+      http.DoxHttpClientResponse other = await api.get(
+        '/core/t/acme/no/such/page',
+      );
       expect(other.statusCode, 200, reason: other.body);
       expect(api.json(other), <String, dynamic>{
         'tenant': 'acme',
@@ -382,7 +384,7 @@ void round2Tests(Api api) {
     });
 
     test('MethodOverride: the 405 names the new method', () async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/core/match',
         headers: <String, String>{

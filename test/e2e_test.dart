@@ -16,7 +16,7 @@ import 'package:dox_test/config/env.dart';
 import 'package:dox_test/config/schedule.dart';
 import 'package:dox_test/constants/app_constants.dart';
 import 'package:dox_test/generated/jobs.g.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import '../db/migration/migrations.dart';
@@ -54,14 +54,14 @@ void main() {
 
   group('routing, middleware, cors', () {
     test('GET /ping works and global middleware adds a header', () async {
-      http.Response res = await api.get('/ping');
+      http.DoxHttpClientResponse res = await api.get('/ping');
       expect(res.statusCode, 200);
       expect(res.body, 'pong');
       expect(res.headers[AppConstants.appHeader.toLowerCase()], 'dox-test');
     });
 
     test('CORS headers are sent', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/ping',
         headers: <String, String>{'Origin': 'x.com'},
       );
@@ -73,13 +73,13 @@ void main() {
     });
 
     test('Route.disabledCors removes CORS headers', () async {
-      http.Response res = await api.get('/no-cors');
+      http.DoxHttpClientResponse res = await api.get('/no-cors');
       expect(res.body, 'no cors here');
       expect(res.headers['access-control-allow-origin'], isNull);
     });
 
     test('CORS preflight (OPTIONS) gets CORS headers', () async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'OPTIONS',
         '/api/posts',
         headers: <String, String>{
@@ -92,12 +92,15 @@ void main() {
     });
 
     test('unknown route gives 404', () async {
-      http.Response res = await api.get('/api/nothing-here');
+      http.DoxHttpClientResponse res = await api.get('/api/nothing-here');
       expect(res.statusCode, 404);
     });
 
     test('route middleware blocks a missing api key (403)', () async {
-      http.Response res = await api.get('/api/system/env', withKey: false);
+      http.DoxHttpClientResponse res = await api.get(
+        '/api/system/env',
+        withKey: false,
+      );
       expect(res.statusCode, 403);
       expect(api.json(res)['message'], 'invalid api key');
     });
@@ -105,7 +108,9 @@ void main() {
 
   group('request handling', () {
     test('query string', () async {
-      http.Response res = await api.get('/api/system/query?a=1&b=two');
+      http.DoxHttpClientResponse res = await api.get(
+        '/api/system/query?a=1&b=two',
+      );
       expect(res.statusCode, 200);
       Map<String, dynamic> body = api.json(res);
       expect(body['query'], <String, dynamic>{'a': '1', 'b': 'two'});
@@ -115,10 +120,13 @@ void main() {
     });
 
     test('JSON body', () async {
-      http.Response res = await api.post('/api/system/echo', <String, dynamic>{
-        'name': 'dox',
-        'list': <int>[1, 2],
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/echo',
+        <String, dynamic>{
+          'name': 'dox',
+          'list': <int>[1, 2],
+        },
+      );
       Map<String, dynamic> body = api.json(res);
       expect(body['is_json'], true);
       expect(body['body'], <String, dynamic>{
@@ -128,19 +136,20 @@ void main() {
     });
 
     test('form-data with file upload, then download it', () async {
-      http.MultipartRequest req = http.MultipartRequest(
+      http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/api/files'),
       );
       req.fields['note'] = 'my note';
       req.files.add(
-        http.MultipartFile.fromString(
+        http.DoxHttpMultipartFile.fromString(
           'file',
           'hello dox file',
           filename: 'hello.txt',
         ),
       );
-      http.Response res = await http.Response.fromStream(await req.send());
+      http.DoxHttpClientResponse res =
+          await http.DoxHttpClientResponse.fromStream(await req.send());
       expect(res.statusCode, 201, reason: res.body);
       Map<String, dynamic> body = api.json(res);
       expect(body['note'], 'my note');
@@ -149,47 +158,52 @@ void main() {
       expect(body['extension'], 'txt');
       expect(body['bytes'], 14);
 
-      http.Response file = await api.get('/api/files/${body['name']}');
+      http.DoxHttpClientResponse file = await api.get(
+        '/api/files/${body['name']}',
+      );
       expect(file.statusCode, 200);
       expect(file.body, 'hello dox file');
       expect(file.headers['content-type'], startsWith('text/plain'));
     });
 
     test('uploaded file size_kb is the file size', () async {
-      http.MultipartRequest req = http.MultipartRequest(
+      http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/api/files'),
       );
       req.fields['note'] = 'size';
       req.files.add(
-        http.MultipartFile.fromBytes(
+        http.DoxHttpMultipartFile.fromBytes(
           'file',
           List<int>.filled(2048, 65),
           filename: 'a.txt',
         ),
       );
-      http.Response res = await http.Response.fromStream(await req.send());
+      http.DoxHttpClientResponse res =
+          await http.DoxHttpClientResponse.fromStream(await req.send());
       expect(api.json(res)['size_kb'], 2);
     });
 
     test('missing file in form-data fails validation (422)', () async {
-      http.MultipartRequest req = http.MultipartRequest(
+      http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/api/files'),
       );
       req.fields['note'] = 'no file';
-      http.Response res = await http.Response.fromStream(await req.send());
+      http.DoxHttpClientResponse res =
+          await http.DoxHttpClientResponse.fromStream(await req.send());
       expect(res.statusCode, 422);
       expect(api.json(res), <String, dynamic>{'file': 'The file is required'});
     });
 
     test('DTO file: text instead of a file, missing note (422)', () async {
-      http.MultipartRequest req = http.MultipartRequest(
+      http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/api/files'),
       );
       req.fields['file'] = 'just text';
-      http.Response res = await http.Response.fromStream(await req.send());
+      http.DoxHttpClientResponse res =
+          await http.DoxHttpClientResponse.fromStream(await req.send());
       expect(res.statusCode, 422);
       expect(api.json(res), <String, dynamic>{
         'file': 'The file must be a file',
@@ -198,7 +212,7 @@ void main() {
     });
 
     test('DTO @MaxSize: a file over 1MB gives 422', () async {
-      http.Response res = await api.uploadBytes(
+      http.DoxHttpClientResponse res = await api.uploadBytes(
         '/api/files',
         'file',
         List<int>.filled(1024 * 1024 + 1, 65),
@@ -212,7 +226,7 @@ void main() {
     });
 
     test('DTO @Image: a png passes, a text file and a big png fail', () async {
-      http.Response ok = await api.uploadBytes(
+      http.DoxHttpClientResponse ok = await api.uploadBytes(
         '/api/files/avatar',
         'avatar',
         Api.tinyPng,
@@ -221,7 +235,7 @@ void main() {
       expect(ok.statusCode, 201, reason: ok.body);
       expect(api.json(ok)['extension'], 'png');
 
-      http.Response text = await api.uploadBytes(
+      http.DoxHttpClientResponse text = await api.uploadBytes(
         '/api/files/avatar',
         'avatar',
         utf8.encode('not an image'),
@@ -232,7 +246,7 @@ void main() {
         'avatar': 'The avatar must be an image',
       });
 
-      http.Response big = await api.uploadBytes(
+      http.DoxHttpClientResponse big = await api.uploadBytes(
         '/api/files/avatar',
         'avatar',
         <int>[...Api.tinyPng, ...List<int>.filled(70 * 1024, 0)],
@@ -247,7 +261,7 @@ void main() {
 
   group('auth + DTO validation', () {
     test('register: missing keys use the @Dto(messages:) text (422)', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{'email': 'ann@mail.com', 'name': '   '},
       );
@@ -260,7 +274,7 @@ void main() {
     });
 
     test('register: @Length, @Email, @MinLength (422)', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'A',
@@ -278,7 +292,7 @@ void main() {
     });
 
     test('register: JSON is strict, "name": 5 is not a string (422)', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 5,
@@ -294,7 +308,7 @@ void main() {
     });
 
     test('register: validate() checks password_confirmation (422)', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Ann',
@@ -310,14 +324,17 @@ void main() {
     });
 
     test('a JSON body that is not an object gives _root (422)', () async {
-      http.Response res = await api.postRaw('/api/auth/register', '[1, 2]');
+      http.DoxHttpClientResponse res = await api.postRaw(
+        '/api/auth/register',
+        '[1, 2]',
+      );
       expect(res.statusCode, 422);
       expect(api.json(res), contains('_root'));
     });
 
     test('register passes (201, serializer hides password)', () async {
       for (String name in <String>['Alice', 'Bob', 'Carol']) {
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/auth/register',
           <String, dynamic>{
             'name': name,
@@ -338,7 +355,7 @@ void main() {
       'register with a used email fails: @Unique after @Lowercase',
       () async {
         for (String email in <String>['alice@mail.com', ' ALICE@Mail.com ']) {
-          http.Response res = await api.post(
+          http.DoxHttpClientResponse res = await api.post(
             '/api/auth/register',
             <String, dynamic>{
               'name': 'Alice',
@@ -356,19 +373,22 @@ void main() {
     );
 
     test('login with wrong password gives 401', () async {
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': 'alice@mail.com',
-        'password': 'wrong',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': 'alice@mail.com', 'password': 'wrong'},
+      );
       expect(res.statusCode, 401);
     });
 
     test('login works for Alice and Bob', () async {
       for (String name in <String>['Alice', 'Bob']) {
-        http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-          'email': '${name.toLowerCase()}@mail.com',
-          'password': 'secret123',
-        });
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/auth/login',
+          <String, dynamic>{
+            'email': '${name.toLowerCase()}@mail.com',
+            'password': 'secret123',
+          },
+        );
         expect(res.statusCode, 200, reason: res.body);
         Map<String, dynamic> body = api.json(res);
         expect(body['token'], isA<String>());
@@ -382,26 +402,30 @@ void main() {
     });
 
     test('protected route without token gives 401', () async {
-      http.Response res = await api.get('/api/auth/me');
+      http.DoxHttpClientResponse res = await api.get('/api/auth/me');
       expect(res.statusCode, 401);
     });
 
     test('protected route gives the current user', () async {
-      http.Response res = await api.get('/api/auth/me', token: 'Alice');
+      http.DoxHttpClientResponse res = await api.get(
+        '/api/auth/me',
+        token: 'Alice',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['name'], 'Alice');
     });
 
     test('update user: @Unique ignoreParam skips your own row', () async {
       int alice = api.userIds['Alice']!;
-      http.Response same = await api.put('/api/users/$alice', <String, dynamic>{
-        'name': 'Alice',
-        'email': 'ALICE@mail.com',
-      }, token: 'Alice');
+      http.DoxHttpClientResponse same = await api.put(
+        '/api/users/$alice',
+        <String, dynamic>{'name': 'Alice', 'email': 'ALICE@mail.com'},
+        token: 'Alice',
+      );
       expect(same.statusCode, 200, reason: same.body);
       expect(api.json(same)['email'], 'alice@mail.com');
 
-      http.Response taken = await api.put(
+      http.DoxHttpClientResponse taken = await api.put(
         '/api/users/$alice',
         <String, dynamic>{'name': 'Alice', 'email': 'bob@mail.com'},
         token: 'Alice',
@@ -418,13 +442,17 @@ void main() {
         'name': 'Bob',
         'email': 'free@mail.com',
       };
-      http.Response other = await api.put(
+      http.DoxHttpClientResponse other = await api.put(
         '/api/users/$alice',
         body,
         token: 'Bob',
       );
       expect(other.statusCode, 403);
-      http.Response bad = await api.put('/api/users/abc', body, token: 'Bob');
+      http.DoxHttpClientResponse bad = await api.put(
+        '/api/users/abc',
+        body,
+        token: 'Bob',
+      );
       expect(bad.statusCode, 404);
     });
   });
@@ -452,12 +480,16 @@ void main() {
         ],
       ];
       for (List<dynamic> row in rows) {
-        http.Response res = await api.post('/api/posts', <String, dynamic>{
-          'title': row[1],
-          'body': 'body of ${row[1]}',
-          'status': row[2],
-          'tags': row[3],
-        }, token: row[0]);
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/posts',
+          <String, dynamic>{
+            'title': row[1],
+            'body': 'body of ${row[1]}',
+            'status': row[2],
+            'tags': row[3],
+          },
+          token: row[0],
+        );
         expect(res.statusCode, 201, reason: res.body);
         Map<String, dynamic> post = api.json(res);
         expect(post['title'], row[1]);
@@ -468,9 +500,11 @@ void main() {
     });
 
     test('create post fails validation (422)', () async {
-      http.Response res = await api.post('/api/posts', <String, dynamic>{
-        'status': 'unknown',
-      }, token: 'Alice');
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/posts',
+        <String, dynamic>{'status': 'unknown'},
+        token: 'Alice',
+      );
       expect(res.statusCode, 422);
       Map<String, dynamic> errors = api.json(res);
       expect(errors.keys, unorderedEquals(<String>['title', 'body', 'status']));
@@ -485,19 +519,27 @@ void main() {
           'title': 't',
           'body': 'b',
         };
-        http.Response slug = await api.post('/api/posts', <String, dynamic>{
-          ...post,
-          'tags': <String>['ok', 'not a slug'],
-        }, token: 'Alice');
+        http.DoxHttpClientResponse slug = await api.post(
+          '/api/posts',
+          <String, dynamic>{
+            ...post,
+            'tags': <String>['ok', 'not a slug'],
+          },
+          token: 'Alice',
+        );
         expect(slug.statusCode, 422);
         expect(api.json(slug), <String, dynamic>{
           'tags.1': 'The tags must be a slug, like dart-tips',
         });
 
-        http.Response many = await api.post('/api/posts', <String, dynamic>{
-          ...post,
-          'tags': <String>['a', 'b', 'c', 'd', 'e', 'f'],
-        }, token: 'Alice');
+        http.DoxHttpClientResponse many = await api.post(
+          '/api/posts',
+          <String, dynamic>{
+            ...post,
+            'tags': <String>['a', 'b', 'c', 'd', 'e', 'f'],
+          },
+          token: 'Alice',
+        );
         expect(many.statusCode, 422);
         expect(api.json(many), <String, dynamic>{
           'tags': 'The tags may not have more than 5 items',
@@ -507,25 +549,26 @@ void main() {
 
     test('optional field (status) can be left out', () async {
       int id = api.postIds['Draft post']!;
-      http.Response res = await api.put('/api/posts/$id', <String, dynamic>{
-        'title': 'Draft post',
-        'body': 'b',
-      }, token: 'Alice');
+      http.DoxHttpClientResponse res = await api.put(
+        '/api/posts/$id',
+        <String, dynamic>{'title': 'Draft post', 'body': 'b'},
+        token: 'Alice',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['status'], 'draft');
     });
 
     test('create post without token gives 401', () async {
-      http.Response res = await api.post('/api/posts', <String, dynamic>{
-        'title': 't',
-        'body': 'b',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/posts',
+        <String, dynamic>{'title': 't', 'body': 'b'},
+      );
       expect(res.statusCode, 401);
     });
 
     test('show post: belongsTo, hasMany, manyToMany', () async {
       int id = api.postIds['Dart tips']!;
-      http.Response res = await api.get('/api/posts/$id');
+      http.DoxHttpClientResponse res = await api.get('/api/posts/$id');
       expect(res.statusCode, 200, reason: res.body);
       Map<String, dynamic> post = api.json(res);
       expect(post['author']['name'], 'Alice');
@@ -538,7 +581,7 @@ void main() {
 
     test('serializer response', () async {
       int id = api.postIds['Dart tips']!;
-      http.Response res = await api.get('/api/posts/$id/summary');
+      http.DoxHttpClientResponse res = await api.get('/api/posts/$id/summary');
       expect(api.json(res), <String, dynamic>{
         'id': id,
         'title': 'Dart tips',
@@ -554,7 +597,7 @@ void main() {
 
       /// the response is the model after increment(), not read again
       for (int views = 1; views <= 2; views++) {
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/posts/$id/views',
           <String, dynamic>{},
         );
@@ -563,7 +606,7 @@ void main() {
       }
       expect(api.json(await api.get('/api/posts/$id'))['views'], 2);
 
-      http.Response missing = await api.post(
+      http.DoxHttpClientResponse missing = await api.post(
         '/api/posts/99999/views',
         <String, dynamic>{},
       );
@@ -571,7 +614,7 @@ void main() {
     });
 
     test('missing post gives 404', () async {
-      http.Response res = await api.get('/api/posts/99999');
+      http.DoxHttpClientResponse res = await api.get('/api/posts/99999');
       expect(res.statusCode, 404);
       expect(jsonDecode(res.body), <String, dynamic>{
         'code': 'not_found',
@@ -581,12 +624,16 @@ void main() {
 
     test('update post (owner) and replace tags', () async {
       int id = api.postIds['Draft post']!;
-      http.Response res = await api.put('/api/posts/$id', <String, dynamic>{
-        'title': '  Draft post v2  ',
-        'body': 'new body',
-        'status': 'draft',
-        'tags': <String>[' NEWS '],
-      }, token: 'Alice');
+      http.DoxHttpClientResponse res = await api.put(
+        '/api/posts/$id',
+        <String, dynamic>{
+          'title': '  Draft post v2  ',
+          'body': 'new body',
+          'status': 'draft',
+          'tags': <String>[' NEWS '],
+        },
+        token: 'Alice',
+      );
       expect(res.statusCode, 200, reason: res.body);
       Map<String, dynamic> post = api.json(res);
       expect(post['title'], 'Draft post v2');
@@ -596,17 +643,17 @@ void main() {
 
     test('update post of another user gives 403', () async {
       int id = api.postIds['Dart tips']!;
-      http.Response res = await api.put('/api/posts/$id', <String, dynamic>{
-        'title': 'x',
-        'body': 'y',
-        'status': 'draft',
-      }, token: 'Bob');
+      http.DoxHttpClientResponse res = await api.put(
+        '/api/posts/$id',
+        <String, dynamic>{'title': 'x', 'body': 'y', 'status': 'draft'},
+        token: 'Bob',
+      );
       expect(res.statusCode, 403);
     });
 
     test('comments: create, eager user, two route params', () async {
       int id = api.postIds['Dart tips']!;
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/posts/$id/comments',
         <String, dynamic>{'body': 'Nice post'},
         token: 'Bob',
@@ -616,13 +663,13 @@ void main() {
       expect(comment['body'], 'Nice post');
       expect(comment['user']['name'], 'Bob');
 
-      http.Response one = await api.get(
+      http.DoxHttpClientResponse one = await api.get(
         '/api/posts/$id/comments/${comment['id']}',
       );
       expect(one.statusCode, 200, reason: one.body);
       expect(api.json(one)['id'], comment['id']);
 
-      http.Response post = await api.get('/api/posts/$id');
+      http.DoxHttpClientResponse post = await api.get('/api/posts/$id');
       List<dynamic> comments = api.json(post)['comments'];
       expect(comments.length, 1);
       expect(comments.first['body'], 'Nice post');
@@ -630,7 +677,7 @@ void main() {
 
     test('comment with an empty body gives 422', () async {
       int id = api.postIds['Dart tips']!;
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/posts/$id/comments',
         <String, dynamic>{'body': '   '},
         token: 'Bob',
@@ -646,7 +693,7 @@ void main() {
     });
 
     test('comment on a missing post gives 404', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/posts/99999/comments',
         <String, dynamic>{'body': 'x'},
         token: 'Bob',
@@ -655,7 +702,9 @@ void main() {
     });
 
     test('list posts: pagination, orderBy desc, whereIn', () async {
-      http.Response res = await api.get('/api/posts?page=1&per_page=2');
+      http.DoxHttpClientResponse res = await api.get(
+        '/api/posts?page=1&per_page=2',
+      );
       expect(res.statusCode, 200, reason: res.body);
       Map<String, dynamic> page = api.json(res);
       expect(page['total'], 3);
@@ -667,32 +716,40 @@ void main() {
       expect(data.first['title'], 'Bob first');
       expect(data.first['author']['name'], 'Bob');
 
-      http.Response page2 = await api.get('/api/posts?page=2&per_page=2');
+      http.DoxHttpClientResponse page2 = await api.get(
+        '/api/posts?page=2&per_page=2',
+      );
       expect((api.json(page2)['data'] as List<dynamic>).length, 1);
 
-      http.Response published = await api.get('/api/posts?status=published');
+      http.DoxHttpClientResponse published = await api.get(
+        '/api/posts?status=published',
+      );
       expect(api.json(published)['total'], 2);
     });
 
     test('list posts: query DTO with enum list and @Exists', () async {
-      http.Response both = await api.get(
+      http.DoxHttpClientResponse both = await api.get(
         '/api/posts?status=draft&status=published',
       );
       expect(api.json(both)['total'], 3);
 
-      http.Response bob = await api.get(
+      http.DoxHttpClientResponse bob = await api.get(
         '/api/posts?author_id=${api.userIds['Bob']}',
       );
       expect(bob.statusCode, 200, reason: bob.body);
       expect(api.titles(api.json(bob)['data']), <String>['Bob first']);
 
-      http.Response nobody = await api.get('/api/posts?author_id=99999');
+      http.DoxHttpClientResponse nobody = await api.get(
+        '/api/posts?author_id=99999',
+      );
       expect(nobody.statusCode, 422);
       expect(api.json(nobody), <String, dynamic>{
         'author_id': 'The selected author_id is invalid',
       });
 
-      http.Response bad = await api.get('/api/posts?status=nope&per_page=abc');
+      http.DoxHttpClientResponse bad = await api.get(
+        '/api/posts?status=nope&per_page=abc',
+      );
       expect(bad.statusCode, 422);
       Map<String, dynamic> errors = api.json(bad);
       expect(errors['per_page'], 'The per_page must be an integer');
@@ -700,13 +757,13 @@ void main() {
     });
 
     test('tag side of manyToMany', () async {
-      http.Response res = await api.get('/api/tags/dart/posts');
+      http.DoxHttpClientResponse res = await api.get('/api/tags/dart/posts');
       expect(res.statusCode, 200, reason: res.body);
       expect(api.titles(api.json(res)['posts']), <String>['Dart tips']);
     });
 
     test('users: where/orWhere search, pagination, count', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/api/users?search=%20bo%20&page=1&per_page=10',
       );
       expect(res.statusCode, 200, reason: res.body);
@@ -714,31 +771,33 @@ void main() {
       expect(page['total'], 1);
       expect(page['data'].first['name'], 'Bob');
 
-      http.Response all = await api.get('/api/users?per_page=2');
+      http.DoxHttpClientResponse all = await api.get('/api/users?per_page=2');
       expect(api.json(all)['total'], 3);
       expect((api.json(all)['data'] as List<dynamic>).length, 2);
     });
 
     test('users list: defaults, @Min, @Max, integer (422)', () async {
-      http.Response plain = await api.get('/api/users');
+      http.DoxHttpClientResponse plain = await api.get('/api/users');
       expect(plain.statusCode, 200, reason: plain.body);
       expect(api.json(plain)['per_page'], AppConstants.defaultPerPage);
 
-      http.Response bad = await api.get('/api/users?page=0&per_page=101');
+      http.DoxHttpClientResponse bad = await api.get(
+        '/api/users?page=0&per_page=101',
+      );
       expect(bad.statusCode, 422);
       expect(api.json(bad), <String, dynamic>{
         'page': 'The page must be greater than or equal 1',
         'per_page': 'The per_page must be less than or equal 100',
       });
 
-      http.Response text = await api.get('/api/users?page=abc');
+      http.DoxHttpClientResponse text = await api.get('/api/users?page=abc');
       expect(api.json(text), <String, dynamic>{
         'page': 'The page must be an integer',
       });
     });
 
     test('hasOne profile: create, then show user with relations', () async {
-      http.Response res = await api.put(
+      http.DoxHttpClientResponse res = await api.put(
         '/api/auth/me/profile',
         <String, dynamic>{'bio': 'I write Dart', 'website': 'https://a.dev'},
         token: 'Alice',
@@ -748,7 +807,9 @@ void main() {
       expect(profile['bio'], 'I write Dart');
       expect(profile['user']['name'], 'Alice');
 
-      http.Response user = await api.get('/api/users/${api.userIds['Alice']}');
+      http.DoxHttpClientResponse user = await api.get(
+        '/api/users/${api.userIds['Alice']}',
+      );
       Map<String, dynamic> body = api.json(user);
       expect(body['profile']['website'], 'https://a.dev');
       expect(
@@ -759,7 +820,7 @@ void main() {
     });
 
     test('profile: @Url fails (422)', () async {
-      http.Response res = await api.put(
+      http.DoxHttpClientResponse res = await api.put(
         '/api/auth/me/profile',
         <String, dynamic>{'website': 'a.dev'},
         token: 'Alice',
@@ -771,7 +832,7 @@ void main() {
     });
 
     test('profile PATCH: Maybe<T> knows missing from null', () async {
-      http.Response clear = await api.patch(
+      http.DoxHttpClientResponse clear = await api.patch(
         '/api/auth/me/profile',
         <String, dynamic>{'bio': null},
         token: 'Alice',
@@ -780,7 +841,7 @@ void main() {
       expect(api.json(clear)['bio'], isNull);
       expect(api.json(clear)['website'], 'https://a.dev');
 
-      http.Response set = await api.patch(
+      http.DoxHttpClientResponse set = await api.patch(
         '/api/auth/me/profile',
         <String, dynamic>{'bio': 'Back again'},
         token: 'Alice',
@@ -788,7 +849,7 @@ void main() {
       expect(api.json(set)['bio'], 'Back again');
       expect(api.json(set)['website'], 'https://a.dev');
 
-      http.Response bad = await api.patch(
+      http.DoxHttpClientResponse bad = await api.patch(
         '/api/auth/me/profile',
         <String, dynamic>{'website': 'nope'},
         token: 'Alice',
@@ -800,13 +861,13 @@ void main() {
     });
 
     test('missing user gives 404, /users/abc gives 404', () async {
-      http.Response res = await api.get('/api/users/99999');
+      http.DoxHttpClientResponse res = await api.get('/api/users/99999');
       expect(res.statusCode, 404);
       expect((await api.get('/api/users/abc')).statusCode, 404);
     });
 
     test('stats: count, join + groupBy, cached', () async {
-      http.Response res = await api.get('/api/posts/stats');
+      http.DoxHttpClientResponse res = await api.get('/api/posts/stats');
       expect(res.statusCode, 200, reason: res.body);
       Map<String, dynamic> stats = api.json(res);
       expect(stats['cached'], false);
@@ -817,24 +878,27 @@ void main() {
         'Bob': 1,
       });
 
-      http.Response again = await api.get('/api/posts/stats');
+      http.DoxHttpClientResponse again = await api.get('/api/posts/stats');
       expect(api.json(again)['cached'], true);
     });
 
     test('soft delete: hidden from list, shown in trashed', () async {
       int id = api.postIds['Bob first']!;
-      http.Response del = await api.delete('/api/posts/$id', token: 'Bob');
+      http.DoxHttpClientResponse del = await api.delete(
+        '/api/posts/$id',
+        token: 'Bob',
+      );
       expect(del.statusCode, 200, reason: del.body);
 
       expect((await api.get('/api/posts/$id')).statusCode, 404);
       expect(api.json(await api.get('/api/posts?page=1&limit=10'))['total'], 2);
 
-      http.Response trashed = await api.get('/api/posts/trashed');
+      http.DoxHttpClientResponse trashed = await api.get('/api/posts/trashed');
       List<dynamic> rows = api.json(trashed);
       expect(api.titles(rows), <String>['Bob first']);
       expect(rows.first['deleted_at'], isNotNull);
 
-      http.Response stats = await api.get('/api/posts/stats');
+      http.DoxHttpClientResponse stats = await api.get('/api/posts/stats');
       expect(api.json(stats)['cached'], false);
       expect(api.json(stats)['total'], 2);
     });
@@ -842,26 +906,26 @@ void main() {
 
   group('responses and core tools', () {
     test('custom status code and header', () async {
-      http.Response res = await api.get('/api/system/teapot');
+      http.DoxHttpClientResponse res = await api.get('/api/system/teapot');
       expect(res.statusCode, 418);
       expect(res.headers['x-custom'], 'yes');
       expect(api.json(res)['message'], 'I am a teapot');
     });
 
     test('unhandled error gives 500', () async {
-      http.Response res = await api.get('/api/system/crash');
+      http.DoxHttpClientResponse res = await api.get('/api/system/crash');
       expect(res.statusCode, 500);
       expect(res.body, contains('boom'));
     });
 
     test('cookie is set (encrypted) and read back (decrypted)', () async {
-      http.Response res = await api.get('/api/system/cookie');
+      http.DoxHttpClientResponse res = await api.get('/api/system/cookie');
       String setCookie = res.headers['set-cookie'] ?? '';
       expect(setCookie, startsWith('${AppConstants.themeCookie}='));
       String value = setCookie.split(';').first.split('=').sublist(1).join('=');
       expect(value, isNot('dark'), reason: 'cookie should be encrypted');
 
-      http.Response read = await api.get(
+      http.DoxHttpClientResponse read = await api.get(
         '/api/system/cookie/read',
         headers: <String, String>{
           'Cookie': '${AppConstants.themeCookie}=$value',
@@ -871,7 +935,7 @@ void main() {
     });
 
     test('env', () async {
-      http.Response res = await api.get('/api/system/env');
+      http.DoxHttpClientResponse res = await api.get('/api/system/env');
       expect(api.json(res), <String, dynamic>{
         'app_name': 'dox-test',
         'app_port': env.appPort,
@@ -880,15 +944,16 @@ void main() {
     });
 
     test('hashing', () async {
-      http.Response res = await api.post('/api/system/hash', <String, dynamic>{
-        'password': 'pw123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/hash',
+        <String, dynamic>{'password': 'pw123'},
+      );
       Map<String, dynamic> body = api.json(res);
       expect(body['hash'], startsWith(r'$2'));
       expect(body['verified'], true);
       expect(body['wrong_verified'], false);
 
-      http.Response missing = await api.post(
+      http.DoxHttpClientResponse missing = await api.post(
         '/api/system/hash',
         <String, dynamic>{},
       );
@@ -916,7 +981,7 @@ void main() {
 
   group('ORM: computed values, observers, transactions, whereNotIn', () {
     test('@Computed full_name and observer lowercases the email', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Dave',
@@ -932,7 +997,9 @@ void main() {
       expect(user['email'], 'dave@mail.com');
       expect(user['full_name'], 'Dave Grohl');
 
-      http.Response show = await api.get('/api/users/${user['id']}');
+      http.DoxHttpClientResponse show = await api.get(
+        '/api/users/${user['id']}',
+      );
       Map<String, dynamic> body = api.json(show);
       expect(body['first_name'], 'Dave');
       expect(body['full_name'], 'Dave Grohl');
@@ -940,39 +1007,45 @@ void main() {
     });
 
     test('login works with the lower case email', () async {
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': 'dave@mail.com',
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': 'dave@mail.com', 'password': 'secret123'},
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['user']['full_name'], 'Dave Grohl');
     });
 
     test('transaction rolls back when it throws', () async {
       int before = api.json(await api.get('/api/tags?limit=100')).length;
-      http.Response res = await api.post('/api/tags', <String, dynamic>{
-        'names': <String>['alpha', 'beta'],
-        'fail': true,
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/tags',
+        <String, dynamic>{
+          'names': <String>['alpha', 'beta'],
+          'fail': true,
+        },
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res), <String, dynamic>{'saved': false, 'total': before});
     });
 
     test('transaction commits; DTO trims and lowercases', () async {
       int before = api.json(await api.get('/api/tags?limit=100')).length;
-      http.Response res = await api.post('/api/tags', <String, dynamic>{
-        'names': <String>[' Alpha ', 'BETA'],
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/tags',
+        <String, dynamic>{
+          'names': <String>[' Alpha ', 'BETA'],
+        },
+      );
       expect(api.json(res), <String, dynamic>{
         'saved': true,
         'total': before + 2,
       });
-      http.Response list = await api.get('/api/tags?limit=100');
+      http.DoxHttpClientResponse list = await api.get('/api/tags?limit=100');
       expect(api.names(api.json(list)), containsAll(<String>['alpha', 'beta']));
     });
 
     test('whereNotIn and limit from a coerced query', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/api/tags?limit=100&except=alpha,dart',
       );
       List<String> names = api.names(api.json(res));
@@ -980,49 +1053,53 @@ void main() {
       expect(names, isNot(contains('dart')));
       expect(names, contains('beta'));
 
-      http.Response two = await api.get('/api/tags?limit=2');
+      http.DoxHttpClientResponse two = await api.get('/api/tags?limit=2');
       expect((api.json(two) as List<dynamic>).length, 2);
     });
   });
 
   group('DTO validation', () {
     test('tags: @MinItems, @Length on items, @Range on a query', () async {
-      http.Response res = await api.post('/api/tags', <String, dynamic>{
-        'names': <String>[],
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/tags',
+        <String, dynamic>{'names': <String>[]},
+      );
       expect(res.statusCode, 422);
       expect(api.json(res), <String, dynamic>{
         'names': 'The names must have at least 1 items',
       });
 
-      http.Response short = await api.post('/api/tags', <String, dynamic>{
-        'names': <String>['ok', ' x '],
-      });
+      http.DoxHttpClientResponse short = await api.post(
+        '/api/tags',
+        <String, dynamic>{
+          'names': <String>['ok', ' x '],
+        },
+      );
       expect(api.json(short), <String, dynamic>{
         'names.1': 'The names must be between 2 and 100 characters',
       });
 
-      http.Response query = await api.get('/api/tags?limit=abc');
+      http.DoxHttpClientResponse query = await api.get('/api/tags?limit=abc');
       expect(query.statusCode, 422);
       expect(api.json(query), <String, dynamic>{
         'limit': 'The limit must be an integer',
       });
 
-      http.Response range = await api.get('/api/tags?limit=0');
+      http.DoxHttpClientResponse range = await api.get('/api/tags?limit=0');
       expect(api.json(range), <String, dynamic>{
         'limit': 'The limit must be between 1 and 100',
       });
     });
 
     test('typed path param: int n, and abc gives 404', () async {
-      http.Response ok = await api.get('/api/system/twice/21');
+      http.DoxHttpClientResponse ok = await api.get('/api/system/twice/21');
       expect(api.json(ok), <String, dynamic>{'result': 42});
-      http.Response bad = await api.get('/api/system/twice/abc');
+      http.DoxHttpClientResponse bad = await api.get('/api/system/twice/abc');
       expect(bad.statusCode, 404);
     });
 
     test('nested DTO and List<Dto> pass', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/system/orders',
         <String, dynamic>{
           'address': <String, dynamic>{
@@ -1048,7 +1125,7 @@ void main() {
     });
 
     test('nested DTO and List<Dto> fail with dotted keys', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/system/orders',
         <String, dynamic>{
           'address': <String, dynamic>{'city': 'Bangkok', 'post_code': '1011a'},
@@ -1070,7 +1147,7 @@ void main() {
     test(
       '@Dto(strict: true) refuses unknown keys, @MinItems on a list',
       () async {
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/system/orders',
           <String, dynamic>{
             'address': <String, dynamic>{
@@ -1089,7 +1166,7 @@ void main() {
     );
 
     test('cache: @Positive ttl, required owner (422)', () async {
-      http.Response ttl = await api.put(
+      http.DoxHttpClientResponse ttl = await api.put(
         '/api/cache/memory/items/x',
         <String, dynamic>{'value': 1, 'ttl': -5},
       );
@@ -1098,7 +1175,9 @@ void main() {
         'ttl': 'The ttl must be greater than 0',
       });
 
-      http.Response owner = await api.delete('/api/cache/memory/locks/x');
+      http.DoxHttpClientResponse owner = await api.delete(
+        '/api/cache/memory/locks/x',
+      );
       expect(owner.statusCode, 422);
       expect(api.json(owner), <String, dynamic>{
         'owner': 'The owner is required',
@@ -1110,12 +1189,12 @@ void main() {
     test(
       '/docs (Scalar), /openapi.json and /openapi.yaml are served',
       () async {
-        http.Response docs = await api.get('/docs');
+        http.DoxHttpClientResponse docs = await api.get('/docs');
         expect(docs.statusCode, 200);
         expect(docs.headers['content-type'], startsWith('text/html'));
         expect(docs.body.toLowerCase(), contains('scalar'));
 
-        http.Response yaml = await api.get('/openapi.yaml');
+        http.DoxHttpClientResponse yaml = await api.get('/openapi.yaml');
         expect(yaml.statusCode, 200);
         expect(yaml.body, contains('openapi: "3.1.0"'));
       },
@@ -1180,7 +1259,7 @@ void main() {
     for (String store in AppConstants.cacheStores) {
       test('$store: put, get, forget', () async {
         String path = '/api/cache/$store/items/user';
-        http.Response put = await api.put(path, <String, dynamic>{
+        http.DoxHttpClientResponse put = await api.put(path, <String, dynamic>{
           'value': <String, dynamic>{'name': 'Ann'},
           'ttl': 60,
         });
@@ -1238,9 +1317,13 @@ void main() {
           false,
         );
 
-        http.Response wrong = await api.delete('$path?owner=nobody');
+        http.DoxHttpClientResponse wrong = await api.delete(
+          '$path?owner=nobody',
+        );
         expect(api.json(wrong)['released'], false);
-        http.Response right = await api.delete('$path?owner=${first['owner']}');
+        http.DoxHttpClientResponse right = await api.delete(
+          '$path?owner=${first['owner']}',
+        );
         expect(api.json(right)['released'], true);
         Map<String, dynamic> again = api.json(
           await api.post(path, <String, dynamic>{}),
@@ -1252,7 +1335,9 @@ void main() {
     }
 
     test('unknown store (404)', () async {
-      http.Response unknown = await api.get('/api/cache/nope/items/x');
+      http.DoxHttpClientResponse unknown = await api.get(
+        '/api/cache/nope/items/x',
+      );
       expect(unknown.statusCode, 404);
     });
   });
@@ -1260,7 +1345,7 @@ void main() {
   group('dox_storage', () {
     for (String disk in AppConstants.storageDisks) {
       test('$disk: upload, stream, download, signed URL, delete', () async {
-        http.Response up = await api.upload(
+        http.DoxHttpClientResponse up = await api.upload(
           '/api/storage/$disk',
           'hello $disk',
           'note.txt',
@@ -1270,11 +1355,15 @@ void main() {
         expect(key, startsWith('uploads/'));
         expect(key, endsWith('.txt'));
 
-        http.Response stream = await api.get('/api/storage/$disk/stream/$key');
+        http.DoxHttpClientResponse stream = await api.get(
+          '/api/storage/$disk/stream/$key',
+        );
         expect(stream.statusCode, 200);
         expect(stream.body, 'hello $disk');
 
-        http.Response down = await api.get('/api/storage/$disk/download/$key');
+        http.DoxHttpClientResponse down = await api.get(
+          '/api/storage/$disk/download/$key',
+        );
         expect(down.body, 'hello $disk');
         expect(down.headers['content-disposition'], startsWith('attachment'));
 
@@ -1282,20 +1371,28 @@ void main() {
           await api.get('/api/storage/$disk/signed/$key'),
         )['url'];
         if (disk != 'memory') {
-          http.Response signed = await http.get(Uri.parse(url));
+          http.DoxHttpClientResponse signed = await http.get(Uri.parse(url));
           expect(signed.statusCode, 200, reason: url);
           expect(signed.body, 'hello $disk');
         }
 
-        http.Response del = await api.delete('/api/storage/$disk/files/$key');
+        http.DoxHttpClientResponse del = await api.delete(
+          '/api/storage/$disk/files/$key',
+        );
         expect(api.json(del)['deleted'], true);
-        http.Response gone = await api.get('/api/storage/$disk/stream/$key');
+        http.DoxHttpClientResponse gone = await api.get(
+          '/api/storage/$disk/stream/$key',
+        );
         expect(gone.statusCode, 404);
       });
     }
 
     test('Storage.route: a changed signature gives 403', () async {
-      http.Response up = await api.upload('/api/storage/local', 'x', 'a.txt');
+      http.DoxHttpClientResponse up = await api.upload(
+        '/api/storage/local',
+        'x',
+        'a.txt',
+      );
       String key = api.json(up)['key'];
       String url = api.json(
         await api.get('/api/storage/local/signed/$key'),
@@ -1308,14 +1405,15 @@ void main() {
   group('core: limits, ranges, proxies, playground', () {
     test('a JSON body over maxBodySize gives 413', () async {
       String big = 'a' * (1024 * 1024 + 10);
-      http.Response res = await api.post('/api/system/echo', <String, dynamic>{
-        'text': big,
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/echo',
+        <String, dynamic>{'text': big},
+      );
       expect(res.statusCode, 413);
     });
 
     test('an upload over maxMultipartSize gives 413', () async {
-      http.Response res = await api.upload(
+      http.DoxHttpClientResponse res = await api.upload(
         '/api/storage/memory',
         'a' * (5 * 1024 * 1024 + 10),
         'big.txt',
@@ -1324,9 +1422,13 @@ void main() {
     });
 
     test('a File response answers Range with 206', () async {
-      http.Response up = await api.upload('/api/files', 'hello range', 'r.txt');
+      http.DoxHttpClientResponse up = await api.upload(
+        '/api/files',
+        'hello range',
+        'r.txt',
+      );
       String name = api.json(up)['name'];
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/api/files/$name/raw',
         headers: <String, String>{'Range': 'bytes=0-4'},
       );
@@ -1337,12 +1439,12 @@ void main() {
     });
 
     test('trusted proxy: X-Forwarded-For and -Proto are used', () async {
-      http.Response plain = await api.get('/api/system/ip');
+      http.DoxHttpClientResponse plain = await api.get('/api/system/ip');
       // dox_core gives the IPv4-mapped form here: ::ffff:127.0.0.1
       expect(api.json(plain)['ip'], endsWith('127.0.0.1'));
       expect(api.json(plain)['scheme'], 'http');
 
-      http.Response proxied = await api.get(
+      http.DoxHttpClientResponse proxied = await api.get(
         '/api/system/ip',
         headers: <String, String>{
           'X-Forwarded-For': '203.0.113.9',
@@ -1357,7 +1459,7 @@ void main() {
     });
 
     test('GET /playground serves the test page', () async {
-      http.Response res = await api.get('/playground');
+      http.DoxHttpClientResponse res = await api.get('/playground');
       expect(res.statusCode, 200);
       expect(res.headers['content-type'], startsWith('text/html'));
       expect(res.body, contains('socket.io'));
@@ -1406,7 +1508,7 @@ void main() {
 
   group('dox_queue', () {
     test('register puts WelcomeUser on the queue, a worker runs it', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Queue',
@@ -1497,7 +1599,7 @@ void main() {
     }
 
     test('first visit gets HTML with the page and the script tags', () async {
-      http.Response res = await api.get('/inertia');
+      http.DoxHttpClientResponse res = await api.get('/inertia');
       expect(res.statusCode, 200);
       expect(res.headers['content-type'], startsWith('text/html'));
       expect(res.headers['vary'], 'X-Inertia');
@@ -1527,7 +1629,10 @@ void main() {
     });
 
     test('X-Inertia request gets the page as JSON', () async {
-      http.Response res = await api.get('/inertia', headers: inertiaHeaders());
+      http.DoxHttpClientResponse res = await api.get(
+        '/inertia',
+        headers: inertiaHeaders(),
+      );
       expect(res.statusCode, 200);
       expect(res.headers['x-inertia'], 'true');
       Map<String, dynamic> page = api.json(res);
@@ -1543,7 +1648,7 @@ void main() {
     });
 
     test('stale X-Inertia-Version gets 409 with X-Inertia-Location', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/inertia',
         headers: inertiaHeaders(<String, String>{'X-Inertia-Version': 'old'}),
       );
@@ -1552,7 +1657,7 @@ void main() {
     });
 
     test('partial reload sends only the asked props', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/inertia',
         headers: inertiaHeaders(<String, String>{
           'X-Inertia-Partial-Component': 'Home',
@@ -1566,7 +1671,7 @@ void main() {
     });
 
     test('POST without the CSRF token gets 419', () async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/inertia/notes',
         headers: inertiaHeaders(),
@@ -1580,7 +1685,7 @@ void main() {
       await browser.send('GET', '/inertia/notes', inertiaHeaders());
       expect(browser.cookies.keys, contains('XSRF-TOKEN'));
 
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/inertia/notes',
         inertiaHeaders(<String, String>{
@@ -1602,7 +1707,7 @@ void main() {
     });
 
     test('good form: 302, the flash message shows once', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/inertia/notes',
         inertiaHeaders(),
@@ -1623,7 +1728,7 @@ void main() {
     });
 
     test('DELETE redirects with 303', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '/inertia/notes',
         inertiaHeaders(),
@@ -1651,7 +1756,7 @@ void main() {
       });
 
       test('a user to log in with', () async {
-        http.Response res = await api.post(
+        http.DoxHttpClientResponse res = await api.post(
           '/api/auth/register',
           <String, dynamic>{
             'name': 'Sess',
@@ -1664,7 +1769,7 @@ void main() {
       });
 
       test('POST /web-auth/login without the CSRF token gets 419', () async {
-        http.Response res = await api.send(
+        http.DoxHttpClientResponse res = await api.send(
           'POST',
           '/web-auth/login',
           headers: json,
@@ -1674,7 +1779,11 @@ void main() {
       });
 
       test('wrong password gives 401, /web-auth/me stays 401', () async {
-        http.Response res = await guest.send('GET', '/web-auth/me', json);
+        http.DoxHttpClientResponse res = await guest.send(
+          'GET',
+          '/web-auth/me',
+          json,
+        );
         expect(res.statusCode, 401);
         expect(guest.cookies.keys, contains('XSRF-TOKEN'));
 
@@ -1696,7 +1805,7 @@ void main() {
 
       test('login gives a new session id, then /web-auth/me works', () async {
         Map<String, String> before = <String, String>{...guest.cookies};
-        http.Response res = await guest.send(
+        http.DoxHttpClientResponse res = await guest.send(
           'POST',
           '/web-auth/login',
           json,
@@ -1715,13 +1824,21 @@ void main() {
       });
 
       test('the session login does not work as a JWT on /api', () async {
-        http.Response res = await guest.send('GET', '/api/auth/me', json);
+        http.DoxHttpClientResponse res = await guest.send(
+          'GET',
+          '/api/auth/me',
+          json,
+        );
         expect(res.statusCode, 401);
       });
 
       test('logout ends the login, the old cookie is no use', () async {
         Map<String, String> loggedIn = <String, String>{...guest.cookies};
-        http.Response res = await guest.send('POST', '/web-auth/logout', json);
+        http.DoxHttpClientResponse res = await guest.send(
+          'POST',
+          '/web-auth/logout',
+          json,
+        );
         expect(res.statusCode, 200, reason: res.body);
         expect(guest.cookies, isNot(loggedIn));
 
@@ -1735,10 +1852,10 @@ void main() {
       });
 
       test('the JWT API still works', () async {
-        http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-          'email': 'sess@mail.com',
-          'password': 'secret123',
-        });
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/auth/login',
+          <String, dynamic>{'email': 'sess@mail.com', 'password': 'secret123'},
+        );
         expect(res.statusCode, 200, reason: res.body);
         api.tokens['Sess'] = api.json(res)['token'];
         res = await api.get('/api/auth/me', token: 'Sess');
@@ -1748,7 +1865,7 @@ void main() {
 
       test('Inertia: dashboard redirects a guest to the login', () async {
         Browser page = Browser(api);
-        http.Response res = await page.send(
+        http.DoxHttpClientResponse res = await page.send(
           'GET',
           '/inertia/dashboard',
           inertiaHeaders(),
@@ -1770,7 +1887,7 @@ void main() {
           'Referer': api.uri('/inertia/login').toString(),
         });
 
-        http.Response res = await page.send(
+        http.DoxHttpClientResponse res = await page.send(
           'POST',
           '/inertia/login',
           headers,
@@ -1803,7 +1920,7 @@ void main() {
       test('Inertia: login -> dashboard -> logout -> login again', () async {
         Browser page = Browser(api);
         await page.send('GET', '/inertia/login', inertiaHeaders());
-        http.Response res = await page.send(
+        http.DoxHttpClientResponse res = await page.send(
           'POST',
           '/inertia/login',
           inertiaHeaders(),
@@ -1832,7 +1949,9 @@ void main() {
     });
 
     test('/build serves no file outside public/build', () async {
-      http.Response res = await api.get('/build/%2e%2e/%2e%2e/pubspec.yaml');
+      http.DoxHttpClientResponse res = await api.get(
+        '/build/%2e%2e/%2e%2e/pubspec.yaml',
+      );
       expect(res.statusCode, 404);
       res = await api.get('/build/assets/missing.js');
       expect(res.statusCode, 404);
@@ -1846,12 +1965,12 @@ void main() {
 
     /// POST the note form like a browser does: the `_token` field from
     /// csrfField(), no X-XSRF-TOKEN header
-    Future<http.Response> postNote(String text) async {
+    Future<http.DoxHttpClientResponse> postNote(String text) async {
       List<String> pairs = <String>[];
       for (MapEntry<String, String> c in browser.cookies.entries) {
         pairs.add('${c.key}=${c.value}');
       }
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/views/notes',
         headers: <String, String>{
@@ -1868,7 +1987,7 @@ void main() {
     }
 
     Future<String> page() async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '/views',
         <String, String>{},
@@ -1878,7 +1997,7 @@ void main() {
     }
 
     test('GET /views renders the layout, nav, component and form', () async {
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'GET',
         '/views',
         <String, String>{},
@@ -1898,7 +2017,7 @@ void main() {
     });
 
     test('POST without the CSRF token gets 419', () async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/views/notes',
         headers: <String, String>{
@@ -1910,7 +2029,7 @@ void main() {
     });
 
     test('bad form redirects back with errors and old input', () async {
-      http.Response res = await postNote('x');
+      http.DoxHttpClientResponse res = await postNote('x');
       expect(res.statusCode, 302, reason: res.body);
       expect(res.headers['location'], endsWith('/views'));
 
@@ -1925,7 +2044,7 @@ void main() {
     });
 
     test('a good form saves, shows the flash once, escapes the note', () async {
-      http.Response res = await postNote('<b>view note</b>');
+      http.DoxHttpClientResponse res = await postNote('<b>view note</b>');
       expect(res.statusCode, 302, reason: res.body);
 
       String html = await page();
@@ -2095,7 +2214,7 @@ class Api {
     return headers;
   }
 
-  Future<http.Response> get(
+  Future<http.DoxHttpClientResponse> get(
     String path, {
     String? token,
     bool withKey = true,
@@ -2104,7 +2223,7 @@ class Api {
     return http.get(uri(path), headers: _headers(token, withKey, headers));
   }
 
-  Future<http.Response> post(
+  Future<http.DoxHttpClientResponse> post(
     String path,
     Map<String, dynamic> body, {
     String? token,
@@ -2116,7 +2235,7 @@ class Api {
     );
   }
 
-  Future<http.Response> put(
+  Future<http.DoxHttpClientResponse> put(
     String path,
     Map<String, dynamic> body, {
     String? token,
@@ -2128,21 +2247,21 @@ class Api {
     );
   }
 
-  Future<http.Response> delete(String path, {String? token}) {
+  Future<http.DoxHttpClientResponse> delete(String path, {String? token}) {
     return http.delete(uri(path), headers: _headers(token, true));
   }
 
-  Future<http.Response> send(
+  Future<http.DoxHttpClientResponse> send(
     String method,
     String path, {
     Map<String, String>? headers,
     String? body,
   }) async {
-    http.Request req = http.Request(method, uri(path));
+    http.DoxHttpRequest req = http.DoxHttpRequest(method, uri(path));
     req.followRedirects = false;
     req.headers.addAll(headers ?? <String, String>{});
     if (body != null) req.body = body;
-    return http.Response.fromStream(await req.send());
+    return http.DoxHttpClientResponse.fromStream(await req.send());
   }
 
   /// A 1x1 png, to pass `@Image()`.
@@ -2150,7 +2269,7 @@ class Api {
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   );
 
-  Future<http.Response> patch(
+  Future<http.DoxHttpClientResponse> patch(
     String path,
     Map<String, dynamic> body, {
     String? token,
@@ -2163,24 +2282,27 @@ class Api {
   }
 
   /// POST a raw JSON text, like `[1, 2]`.
-  Future<http.Response> postRaw(String path, String body) {
+  Future<http.DoxHttpClientResponse> postRaw(String path, String body) {
     return http.post(uri(path), headers: _headers(null, true), body: body);
   }
 
   /// multipart/form-data with one file field and some text fields
-  Future<http.Response> uploadBytes(
+  Future<http.DoxHttpClientResponse> uploadBytes(
     String path,
     String field,
     List<int> bytes,
     String filename, {
     Map<String, String> fields = const <String, String>{},
   }) async {
-    http.MultipartRequest req = http.MultipartRequest('POST', uri(path));
+    http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
+      'POST',
+      uri(path),
+    );
     req.fields.addAll(fields);
     req.files.add(
-      http.MultipartFile.fromBytes(field, bytes, filename: filename),
+      http.DoxHttpMultipartFile.fromBytes(field, bytes, filename: filename),
     );
-    return http.Response.fromStream(await req.send());
+    return http.DoxHttpClientResponse.fromStream(await req.send());
   }
 
   /// Follows a `$ref` to `#/components/schemas/...`.
@@ -2196,20 +2318,23 @@ class Api {
   }
 
   /// multipart/form-data with one `file` field
-  Future<http.Response> upload(
+  Future<http.DoxHttpClientResponse> upload(
     String path,
     String text,
     String filename,
   ) async {
-    http.MultipartRequest req = http.MultipartRequest('POST', uri(path));
+    http.DoxHttpMultipartRequest req = http.DoxHttpMultipartRequest(
+      'POST',
+      uri(path),
+    );
     req.fields['note'] = 'upload';
     req.files.add(
-      http.MultipartFile.fromString('file', text, filename: filename),
+      http.DoxHttpMultipartFile.fromString('file', text, filename: filename),
     );
-    return http.Response.fromStream(await req.send());
+    return http.DoxHttpClientResponse.fromStream(await req.send());
   }
 
-  dynamic json(http.Response res) {
+  dynamic json(http.DoxHttpClientResponse res) {
     return jsonDecode(res.body);
   }
 
@@ -2246,7 +2371,7 @@ class Browser {
   final Api api;
   final Map<String, String> cookies = <String, String>{};
 
-  Future<http.Response> send(
+  Future<http.DoxHttpClientResponse> send(
     String method,
     String path,
     Map<String, String> headers, [
@@ -2262,7 +2387,12 @@ class Browser {
     }
     String? token = cookies['XSRF-TOKEN'];
     if (token != null) all['X-XSRF-TOKEN'] = Uri.decodeComponent(token);
-    http.Response res = await api.send(method, path, headers: all, body: body);
+    http.DoxHttpClientResponse res = await api.send(
+      method,
+      path,
+      headers: all,
+      body: body,
+    );
     _keep(res.headers['set-cookie']);
     return res;
   }

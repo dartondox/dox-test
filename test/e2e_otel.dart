@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart' show Api;
@@ -85,7 +85,7 @@ service:
     expect(run.exitCode, 0, reason: '${run.stderr}');
     for (int i = 0; i < 300; i++) {
       try {
-        http.Response r = await http.post(
+        http.DoxHttpClientResponse r = await http.post(
           Uri.parse('$endpoint/v1/traces'),
           headers: <String, String>{'content-type': 'application/json'},
           body: '{}',
@@ -219,8 +219,10 @@ class _OtelApp {
     );
   }
 
-  Future<http.Response> get(String path, [Map<String, String>? headers]) =>
-      http.get(Uri.parse('$base$path'), headers: headers);
+  Future<http.DoxHttpClientResponse> get(
+    String path, [
+    Map<String, String>? headers,
+  ]) => http.get(Uri.parse('$base$path'), headers: headers);
 }
 
 Map<String, String> _otelEnv(String endpoint, String protocol) =>
@@ -274,7 +276,7 @@ void _otelGroup(bool groups, String protocol) {
         return;
       }
       // 2: two queries and one outgoing call, with secrets in the request
-      http.Response work = await a.get(
+      http.DoxHttpClientResponse work = await a.get(
         '/otel/work?run=$run&token=supersecret-$run&page=1'
         '&target=http://127.0.0.1:${target.port}/x',
         <String, String>{
@@ -284,7 +286,7 @@ void _otelGroup(bool groups, String protocol) {
       );
       expect(work.statusCode, 200, reason: work.body);
       // 3: instance A calls instance B
-      http.Response call = await a.get(
+      http.DoxHttpClientResponse call = await a.get(
         '/otel/call?run=$run&url=${Uri.encodeComponent('${b.base}/otel/leaf')}',
       );
       expect(call.body, 'called 200 leaf');
@@ -292,9 +294,10 @@ void _otelGroup(bool groups, String protocol) {
       expect((await a.get('/otel/sources?run=$run')).statusCode, 200);
       expect((await a.get('/views/')).statusCode, 200);
       // an Inertia visit gets JSON: no built page assets needed
-      http.Response inertia = await a.get('/inertia/', <String, String>{
-        'X-Inertia': 'true',
-      });
+      http.DoxHttpClientResponse inertia = await a.get(
+        '/inertia/',
+        <String, String>{'X-Inertia': 'true'},
+      );
       expect(inertia.statusCode, anyOf(200, 409), reason: inertia.body);
       // 4: a job on the `otel` queue, run by a real worker process
       expect((await a.get('/otel/dispatch?run=$run')).statusCode, 200);

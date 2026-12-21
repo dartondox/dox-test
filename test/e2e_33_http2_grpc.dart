@@ -13,7 +13,7 @@ import 'package:dox_test/generated/echo.pbgrpc.dart';
 import 'package:dox_test/routes/e32x.dart';
 import 'package:dox_test/routes/grpc.dart';
 import 'package:grpc/grpc.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:http2/http2.dart';
 import 'package:test/test.dart';
 
@@ -37,7 +37,7 @@ void http2GrpcTests(Api api) {
       H2Res res = await h2.send('GET', '/core/e33/proto');
       expect(res.status, 200, reason: res.text);
       expect(res.json['version'], '2.0');
-      http.Response one = await api.get('/core/e33/proto');
+      http.DoxHttpClientResponse one = await api.get('/core/e33/proto');
       expect(api.json(one)['version'], '1.1');
     });
 
@@ -80,19 +80,22 @@ void http2GrpcTests(Api api) {
     });
 
     test('a multipart form with a file', () async {
-      http.MultipartRequest form = http.MultipartRequest(
+      http.DoxHttpMultipartRequest form = http.DoxHttpMultipartRequest(
         'POST',
         api.uri('/core/e33/form'),
       );
       form.fields['note'] = 'über h2';
       form.files.add(
-        http.MultipartFile.fromBytes(
+        http.DoxHttpMultipartFile.fromBytes(
           'file',
           List<int>.filled(70000, 7),
           filename: 'a.bin',
         ),
       );
-      List<int> bytes = await form.finalize().toBytes();
+      List<int> bytes = await form
+          .finalize()
+          .expand((List<int> c) => c)
+          .toList();
       H2Res res = await h2.send(
         'POST',
         '/core/e33/form',
@@ -160,7 +163,7 @@ void http2GrpcTests(Api api) {
         headers: form,
         body: utf8.encode('_method=PUT&a=1'),
       );
-      http.Response one = await api.send(
+      http.DoxHttpClientResponse one = await api.send(
         'POST',
         '/core/override',
         headers: <String, String>{
@@ -197,7 +200,7 @@ void http2GrpcTests(Api api) {
       }
       List<int> one = <int>[];
       for (int i = 0; i < 3; i++) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/core/e32x/limit',
           headers: <String, String>{'X-E32x-Key': '$key-1'},
         );
@@ -242,7 +245,7 @@ void http2GrpcTests(Api api) {
       H2Res two = await h2.send('GET', '/core/e33/trailers');
       expect(two.text, 'with trailers');
       expect(two.trailers['x-e33-trailer'], 'yes');
-      http.Response one = await api.get('/core/e33/trailers');
+      http.DoxHttpClientResponse one = await api.get('/core/e33/trailers');
       expect(one.statusCode, 200);
       expect(one.body, 'with trailers');
       expect(one.headers.containsKey('x-e33-trailer'), false);
@@ -255,7 +258,9 @@ void http2GrpcTests(Api api) {
       expect(normal.text, 'taken over');
       H2Res before = await h2.send('GET', '/core/e33/takeover?throw=before');
       expect(before.status, 500);
-      http.Response one = await api.get('/core/e33/takeover?throw=before');
+      http.DoxHttpClientResponse one = await api.get(
+        '/core/e33/takeover?throw=before',
+      );
       expect(one.statusCode, 500);
     });
 
@@ -285,7 +290,10 @@ void http2GrpcTests(Api api) {
       );
       expect(two.status, 400);
       expect(two.json['rpc_error'], contains('e33 rpc failed'));
-      http.Response one = await api.post('/core/e33/rpc', <String, dynamic>{});
+      http.DoxHttpClientResponse one = await api.post(
+        '/core/e33/rpc',
+        <String, dynamic>{},
+      );
       expect(one.statusCode, 400);
       expect(api.json(one)['rpc_error'], contains('e33 rpc failed'));
     });
@@ -622,7 +630,7 @@ void http2GrpcTests(Api api) {
         // an HTTP/2 server answers with a SETTINGS frame (type 4 at byte 3)
         bool h2 = answer.length >= 9 && answer[3] == RawH2.settingsType;
         expect(h2, false, reason: latin1.decode(answer, allowInvalid: true));
-        http.Response res = await child.api.get('/core/e33/proto');
+        http.DoxHttpClientResponse res = await child.api.get('/core/e33/proto');
         expect(res.statusCode, 200);
         expect(child.api.json(res)['version'], '1.1');
       });
@@ -731,7 +739,7 @@ void http2GrpcTests(Api api) {
     });
 
     test('a POST that is not gRPC to an unknown path is a JSON 404', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/dox.test.Nope/Unary',
         <String, dynamic>{},
       );
@@ -770,7 +778,7 @@ void http2GrpcTests(Api api) {
     });
 
     test('application/grpc over HTTP/1.1 is 505', () async {
-      http.Response res = await api.send(
+      http.DoxHttpClientResponse res = await api.send(
         'POST',
         '/dox.test.Echo/Unary',
         headers: <String, String>{'content-type': 'application/grpc'},
@@ -791,10 +799,13 @@ void http2GrpcTests(Api api) {
       );
       expect(GrpcSeen.protectedRuns, runs);
       await registerUser(api, 'Grpc User', 'grpc.user@mail.com');
-      http.Response login = await api.post('/api/auth/login', <String, dynamic>{
-        'email': 'grpc.user@mail.com',
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse login = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{
+          'email': 'grpc.user@mail.com',
+          'password': 'secret123',
+        },
+      );
       String token = api.json(login)['token'];
       EchoReply ok = await guarded.unary(
         EchoRequest(text: 'x'),

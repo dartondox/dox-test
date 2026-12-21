@@ -15,7 +15,7 @@ import 'package:dox_test/config/mail.dart';
 import 'package:dox_test/config/queue.dart';
 import 'package:dox_test/constants/app_constants.dart';
 import 'package:dox_view/dox_view.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
@@ -140,7 +140,7 @@ void _storageTests(Api api, JobsHelper jobs) {
       await disk('local').put(key, 'ünï');
       String url = await disk('local').getSignedUrl(key);
       expect(url, contains(Uri.encodeComponent('файл ü 😀.txt')));
-      http.Response res = await http.get(Uri.parse(url));
+      http.DoxHttpClientResponse res = await http.get(Uri.parse(url));
       expect(res.statusCode, 200);
       expect(utf8.decode(res.bodyBytes), 'ünï');
     });
@@ -172,7 +172,9 @@ void _storageTests(Api api, JobsHelper jobs) {
         '/files/%2E%2E/%2E%2E/pubspec.yaml',
         '/storage/..%2F..%2Fpubspec.yaml',
       ]) {
-        http.Response res = await api.get('$path?expires=1&signature=x');
+        http.DoxHttpClientResponse res = await api.get(
+          '$path?expires=1&signature=x',
+        );
         expect(res.statusCode, isNot(200), reason: path);
         expect(res.body, isNot(contains('dox_test')), reason: path);
       }
@@ -1055,7 +1057,7 @@ void _openApiTests(Api api) {
     });
 
     test('3.0 regression: the app document is valid OpenAPI 3', () async {
-      http.Response res = await api.get('/openapi.json');
+      http.DoxHttpClientResponse res = await api.get('/openapi.json');
       expect(res.statusCode, 200);
       Map<String, dynamic> doc = api.json(res);
       expect('${doc['openapi']}', startsWith('3.'));

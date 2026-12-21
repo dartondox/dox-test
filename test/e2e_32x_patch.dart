@@ -27,7 +27,7 @@ import 'package:dox_test/app/models/user/user.model.dart';
 import 'package:dox_test/config/env.dart';
 import 'package:dox_test/config/queue.dart';
 import 'package:dox_test/routes/e32x.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
@@ -90,7 +90,7 @@ void patch32xTests(Api api) {
     test('the server answers while a compute task runs', () async {
       Future<int> slow = Dox().compute(busy400);
       Stopwatch watch = Stopwatch()..start();
-      http.Response ping = await api.get('/ping');
+      http.DoxHttpClientResponse ping = await api.get('/ping');
       expect(ping.body, 'pong');
       expect(watch.elapsedMilliseconds, lessThan(300));
       expect(await slow, greaterThanOrEqualTo(400));
@@ -111,29 +111,29 @@ void patch32xTests(Api api) {
 
   group('3.2.x dox_core: requests', () {
     test('a GET has an empty body map, a write does not leak', () async {
-      http.Response first = await api.get('/core/e32x/body?add=1');
+      http.DoxHttpClientResponse first = await api.get('/core/e32x/body?add=1');
       Map<String, dynamic> one = api.json(first);
       expect(one['before'], isEmpty);
       expect(one['all']['added'], 'yes');
-      http.Response second = await api.get('/core/e32x/body');
+      http.DoxHttpClientResponse second = await api.get('/core/e32x/body');
       Map<String, dynamic> two = api.json(second);
       expect(two['before'], isEmpty);
       expect(two['all'], isNot(contains('added')));
     });
 
     test('a route with a dot in its prefix still matches', () async {
-      http.Response ok = await api.get('/core/e32x/v1.0/7');
+      http.DoxHttpClientResponse ok = await api.get('/core/e32x/v1.0/7');
       expect(api.json(ok), <String, dynamic>{'id': '7'});
-      http.Response other = await api.get('/core/e32x/v2.0/7');
+      http.DoxHttpClientResponse other = await api.get('/core/e32x/v2.0/7');
       expect(other.statusCode, 404);
     });
 
     test('RequestId gives 32 hex chars, SecurityHeaders are sent', () async {
-      http.Response res = await api.get('/core/e32x/headers');
+      http.DoxHttpClientResponse res = await api.get('/core/e32x/headers');
       expect(res.headers['x-request-id'], matches(RegExp(r'^[0-9a-f]{32}$')));
       expect(res.headers['x-content-type-options'], 'nosniff');
       expect(res.headers['x-frame-options'], 'DENY');
-      http.Response given = await api.get(
+      http.DoxHttpClientResponse given = await api.get(
         '/core/e32x/headers',
         headers: <String, String>{'X-Request-Id': 'e32x-id-1'},
       );
@@ -141,10 +141,10 @@ void patch32xTests(Api api) {
     });
 
     test('a big JSON body and a small one encode right', () async {
-      http.Response small = await api.get('/core/e32x/v1.0/x');
+      http.DoxHttpClientResponse small = await api.get('/core/e32x/v1.0/x');
       expect(small.body, '{"id":"x"}');
       String long = 'a' * 5000;
-      http.Response big = await api.get('/core/e32x/v1.0/$long');
+      http.DoxHttpClientResponse big = await api.get('/core/e32x/v1.0/$long');
       expect(api.json(big)['id'], long);
     });
   });
@@ -153,7 +153,7 @@ void patch32xTests(Api api) {
     List<int> big = List<int>.filled(1024 * 1024 + 100, 66);
 
     test('a big upload is on disk in the handler, gone after', () async {
-      http.Response res = await api.uploadBytes(
+      http.DoxHttpClientResponse res = await api.uploadBytes(
         '/core/e32x/upload-temp',
         'file',
         big,
@@ -167,7 +167,7 @@ void patch32xTests(Api api) {
     });
 
     test('a small upload has no temp file', () async {
-      http.Response res = await api.uploadBytes(
+      http.DoxHttpClientResponse res = await api.uploadBytes(
         '/core/e32x/upload-temp',
         'file',
         utf8.encode('small'),
@@ -178,7 +178,7 @@ void patch32xTests(Api api) {
 
     test('the temp file is deleted when the handler fails too', () async {
       E32xRoutes.lastTempPath = null;
-      http.Response res = await api.uploadBytes(
+      http.DoxHttpClientResponse res = await api.uploadBytes(
         '/core/e32x/upload-temp-fail',
         'file',
         big,
@@ -268,16 +268,16 @@ void patch32xTests(Api api) {
       ]) {
         String key = 'k${jobs.stamp()}';
         Map<String, String> h = <String, String>{'X-E32x-Key': key};
-        http.Response a = await api.get(path, headers: h);
-        http.Response b = await api.get(path, headers: h);
-        http.Response c = await api.get(path, headers: h);
+        http.DoxHttpClientResponse a = await api.get(path, headers: h);
+        http.DoxHttpClientResponse b = await api.get(path, headers: h);
+        http.DoxHttpClientResponse c = await api.get(path, headers: h);
         expect(a.statusCode, 200, reason: path);
         expect(a.headers['x-ratelimit-remaining'], '1');
         expect(b.headers['x-ratelimit-remaining'], '0');
         expect(c.statusCode, 429, reason: path);
         expect(int.parse(c.headers['retry-after']!), greaterThan(0));
         // another client has its own count
-        http.Response other = await api.get(
+        http.DoxHttpClientResponse other = await api.get(
           path,
           headers: <String, String>{'X-E32x-Key': '$key-2'},
         );
@@ -969,7 +969,7 @@ void patch32xTests(Api api) {
       Browser browser = Browser(child);
       Set<int> isolates = <int>{};
       for (int i = 1; i <= 12; i++) {
-        http.Response res = await browser.send(
+        http.DoxHttpClientResponse res = await browser.send(
           'GET',
           '/core/e32x/session-count',
           <String, String>{},
@@ -988,7 +988,7 @@ void patch32xTests(Api api) {
     test('a session login stays in every isolate', () async {
       Browser browser = Browser(child);
       await browser.send('GET', '/ping', <String, String>{});
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/web-auth/login',
         <String, String>{'Content-Type': 'application/json'},
@@ -996,7 +996,7 @@ void patch32xTests(Api api) {
       );
       expect(res.statusCode, 200, reason: res.body);
       for (int i = 0; i < 12; i++) {
-        http.Response me = await browser.send(
+        http.DoxHttpClientResponse me = await browser.send(
           'GET',
           '/web-auth/me',
           <String, String>{},

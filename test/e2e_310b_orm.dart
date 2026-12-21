@@ -8,7 +8,7 @@ import 'package:dox_orm/dox_orm.dart';
 import 'package:dox_test/app/models/e2e310b/e2e310b.model.dart';
 import 'package:dox_test/config/database.dart';
 import 'package:dox_test/config/env.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_orm.dart' show driverError;
@@ -27,7 +27,9 @@ void orm310bTests(Api api) {
     tearDownAll(_Tables.drop);
 
     test('findOrFail with no row answers 404, no table or id', () async {
-      http.Response res = await api.get('/core/e310b/items/987654');
+      http.DoxHttpClientResponse res = await api.get(
+        '/core/e310b/items/987654',
+      );
       expect(res.statusCode, 404, reason: res.body);
       expect(api.json(res), <String, dynamic>{
         'code': 'not_found',
@@ -38,7 +40,9 @@ void orm310bTests(Api api) {
     });
 
     test('firstOrFail with no row answers 404, no value', () async {
-      http.Response res = await api.get('/core/e310b/items-by-name/nobody77');
+      http.DoxHttpClientResponse res = await api.get(
+        '/core/e310b/items-by-name/nobody77',
+      );
       expect(res.statusCode, 404, reason: res.body);
       expect(api.json(res), <String, dynamic>{
         'code': 'not_found',
@@ -52,7 +56,9 @@ void orm310bTests(Api api) {
       E310bItem item = await E310bItem().create(<String, dynamic>{
         'name': 'found-1',
       });
-      http.Response res = await api.get('/core/e310b/items/${item.id}');
+      http.DoxHttpClientResponse res = await api.get(
+        '/core/e310b/items/${item.id}',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res), <String, dynamic>{'name': 'found-1'});
       res = await api.get('/core/e310b/items-by-name/found-1');
@@ -734,7 +740,7 @@ void orm310bTests(Api api) {
     });
 
     test('DTO messages with the full path, over HTTP', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/core/e310b/profile',
         <String, dynamic>{
           'address': <String, dynamic>{},
@@ -754,7 +760,7 @@ void orm310bTests(Api api) {
     });
 
     test('a good DTO body passes, an empty tag list is fine', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/core/e310b/profile',
         <String, dynamic>{
           'name': 'n',

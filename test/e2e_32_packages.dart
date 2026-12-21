@@ -9,7 +9,7 @@ import 'package:dox_queue/dox_queue.dart';
 import 'package:dox_socketio/dox_socketio.dart';
 import 'package:dox_test/app/jobs/record_step.job.dart';
 import 'package:dox_test/app/models/tag/tag.model.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_310_core.dart' show PortApi, registerUser;
@@ -181,10 +181,10 @@ void packages32Tests(Api api) {
 
     setUpAll(() async {
       await registerUser(api, 'Broadcast', email);
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       expect(res.statusCode, 200, reason: res.body);
       api.tokens['e2e32'] = api.json(res)['token'];
       userId = api.json(await api.get('/api/auth/me', token: 'e2e32'))['id'];
@@ -196,7 +196,7 @@ void packages32Tests(Api api) {
       await client.close();
     });
 
-    Future<http.Response> auth(String channel, {String? token}) {
+    Future<http.DoxHttpClientResponse> auth(String channel, {String? token}) {
       return api.post('/broadcasting/auth', <String, dynamic>{
         'socket_id': client.sid,
         'channel_name': channel,
@@ -204,24 +204,27 @@ void packages32Tests(Api api) {
     }
 
     test('POST /broadcasting/auth allows the own private channel', () async {
-      http.Response res = await auth('private-users.$userId', token: 'e2e32');
+      http.DoxHttpClientResponse res = await auth(
+        'private-users.$userId',
+        token: 'e2e32',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['auth'], isA<String>());
     });
 
     test('POST /broadcasting/auth refuses another user or a guest', () async {
-      http.Response other = await auth(
+      http.DoxHttpClientResponse other = await auth(
         'private-users.${userId + 1000}',
         token: 'e2e32',
       );
       expect(other.statusCode, 403, reason: other.body);
-      http.Response guest = await auth('private-users.$userId');
+      http.DoxHttpClientResponse guest = await auth('private-users.$userId');
       expect(guest.statusCode, 401, reason: guest.body);
     });
 
     test('a subscribed client gets a broadcast event', () async {
       String channel = 'private-users.$userId';
-      http.Response res = await auth(channel, token: 'e2e32');
+      http.DoxHttpClientResponse res = await auth(channel, token: 'e2e32');
       Object? ack = await client.emitWithAck('subscribe', <String, dynamic>{
         'channel': channel,
         'auth': api.json(res)['auth'],

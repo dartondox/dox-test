@@ -8,7 +8,7 @@ import 'package:dox_orm/dox_orm.dart' show QueryBuilder;
 import 'package:dox_test/app/models/e32y/e32y.model.dart';
 import 'package:dox_test/app/models/user/user.model.dart';
 import 'package:dox_test/config/env.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
@@ -130,7 +130,7 @@ void _enumTests(Api api) {
           'status': 'archived',
           'fallback': 'archived',
         });
-        http.Response res = await api.get('/core/e32y/items/$id');
+        http.DoxHttpClientResponse res = await api.get('/core/e32y/items/$id');
         expect(res.statusCode, 200, reason: res.body);
         Map<String, dynamic> body = api.json(res);
         expect(body['status'], isNull);
@@ -155,7 +155,7 @@ void _enumTests(Api api) {
         ),
       );
       // the route gives a 500, the server keeps going
-      http.Response res = await api.get('/core/e32y/items/$id');
+      http.DoxHttpClientResponse res = await api.get('/core/e32y/items/$id');
       expect(res.statusCode, 500);
       expect((await api.get('/ping')).body, 'pong');
     });
@@ -198,15 +198,15 @@ void _openApiTests(Api api) {
 
     setUpAll(() async {
       await registerUser(api, 'E32y Books', email);
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       api.tokens['e32y'] = api.json(res)['token'];
     });
 
     test('GET /books:search matches the literal colon', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/core/e32y/books:search?q=dart',
         token: 'e32y',
       );
@@ -215,14 +215,19 @@ void _openApiTests(Api api) {
         'path': '/core/e32y/books:search',
         'q': 'dart',
       });
-      http.Response guest = await api.get('/core/e32y/books:search');
+      http.DoxHttpClientResponse guest = await api.get(
+        '/core/e32y/books:search',
+      );
       expect(guest.statusCode, 401);
-      http.Response other = await api.get('/core/e32y/booksX', token: 'e32y');
+      http.DoxHttpClientResponse other = await api.get(
+        '/core/e32y/booksX',
+        token: 'e32y',
+      );
       expect(other.statusCode, 404);
     });
 
     test('/openapi.json keeps the colon, no x-dox-middleware', () async {
-      http.Response res = await api.get('/openapi.json');
+      http.DoxHttpClientResponse res = await api.get('/openapi.json');
       Map<String, dynamic> doc = api.json(res);
       Map<String, dynamic> paths = doc['paths'];
       expect(paths.keys, contains('/core/e32y/books:search'));
@@ -238,12 +243,18 @@ void _openApiTests(Api api) {
 void _validationTests(Api api) {
   group('3.2.y dox_validation: number and date edge cases', () {
     Future<int> check(String kind, String json) async {
-      http.Response res = await api.postRaw('/core/e32y/valid/$kind', json);
+      http.DoxHttpClientResponse res = await api.postRaw(
+        '/core/e32y/valid/$kind',
+        json,
+      );
       return res.statusCode;
     }
 
     Future<int> dto(String json) async {
-      http.Response res = await api.postRaw('/core/e32y/valid-dto', json);
+      http.DoxHttpClientResponse res = await api.postRaw(
+        '/core/e32y/valid-dto',
+        json,
+      );
       return res.statusCode;
     }
 
@@ -404,7 +415,7 @@ void _socketTests(Api api) {
 
     Future<SioClient> subscribed() async {
       SioClient client = await SioClient.connect(api.sioUri, nsp: '/');
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/broadcasting/auth',
         <String, dynamic>{
           'socket_id': client.sid,
@@ -422,10 +433,10 @@ void _socketTests(Api api) {
 
     setUpAll(() async {
       await registerUser(api, 'E32y Sio', email);
-      http.Response res = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       api.tokens['e32y.sio'] = api.json(res)['token'];
       userId = api.json(await api.get('/api/auth/me', token: 'e32y.sio'))['id'];
       first = await subscribed();
@@ -437,7 +448,7 @@ void _socketTests(Api api) {
       await second.close();
     });
 
-    Future<http.Response> ping(String socketId) {
+    Future<http.DoxHttpClientResponse> ping(String socketId) {
       return api.send(
         'POST',
         '/core/e32y/ping-others/$userId',
@@ -446,7 +457,9 @@ void _socketTests(Api api) {
     }
 
     test('a room name in X-Socket-ID skips nobody', () async {
-      http.Response res = await ping('broadcast:private-users.$userId');
+      http.DoxHttpClientResponse res = await ping(
+        'broadcast:private-users.$userId',
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['skip'], isNull);
       expect(await pinged(first), <String, dynamic>{'id': userId});
@@ -454,7 +467,7 @@ void _socketTests(Api api) {
     });
 
     test('a real socket id skips only that socket', () async {
-      http.Response res = await ping(first.sid!);
+      http.DoxHttpClientResponse res = await ping(first.sid!);
       expect(api.json(res)['skip'], first.sid);
       expect(await pinged(second), <String, dynamic>{'id': userId});
       expect(await first.nothing('e32y.pinged'), true);
@@ -593,15 +606,17 @@ void _authTests(Api api) {
       await registerUser(api, 'E32y Auth', email);
     });
 
-    Future<http.Response> attempt(String json) {
+    Future<http.DoxHttpClientResponse> attempt(String json) {
       return api.postRaw('/core/e32y/attempt', json);
     }
 
     test('a number in the email field is a failed login', () async {
-      http.Response res = await attempt('{"email":0,"password":"secret123"}');
+      http.DoxHttpClientResponse res = await attempt(
+        '{"email":0,"password":"secret123"}',
+      );
       expect(res.statusCode, 401, reason: res.body);
       expect(res.body, isNot(contains('token')));
-      http.Response login = await api.postRaw(
+      http.DoxHttpClientResponse login = await api.postRaw(
         '/api/auth/login',
         '{"email":0,"password":"secret123"}',
       );
@@ -610,7 +625,7 @@ void _authTests(Api api) {
     });
 
     test('a map in the email field fails', () async {
-      http.Response res = await attempt(
+      http.DoxHttpClientResponse res = await attempt(
         '{"email":{"op":"x"},"password":"secret123"}',
       );
       expect(<int>[401, 422], contains(res.statusCode), reason: res.body);
@@ -618,12 +633,16 @@ void _authTests(Api api) {
     });
 
     test('text in a number column (id) is a failed login, no 500', () async {
-      http.Response res = await attempt('{"id":"abc","password":"secret123"}');
+      http.DoxHttpClientResponse res = await attempt(
+        '{"id":"abc","password":"secret123"}',
+      );
       expect(res.statusCode, 401, reason: res.body);
-      http.Response half = await attempt('{"id":1.5,"password":"secret123"}');
+      http.DoxHttpClientResponse half = await attempt(
+        '{"id":1.5,"password":"secret123"}',
+      );
       expect(half.statusCode, 401, reason: half.body);
       // the real login still works after it
-      http.Response ok = await attempt(
+      http.DoxHttpClientResponse ok = await attempt(
         '{"email":"$email","password":"secret123"}',
       );
       expect(ok.statusCode, 200, reason: ok.body);
@@ -634,21 +653,23 @@ void _authTests(Api api) {
       expect(copy.guard, 'tokens');
       expect(copy.optional, true);
 
-      http.Response login = await api.post('/api/auth/login', <String, dynamic>{
-        'email': email,
-        'password': 'secret123',
-      });
+      http.DoxHttpClientResponse login = await api.post(
+        '/api/auth/login',
+        <String, dynamic>{'email': email, 'password': 'secret123'},
+      );
       api.tokens['e32y.auth'] = api.json(login)['token'];
-      http.Response guest = await api.get('/core/e32y/optional-api');
+      http.DoxHttpClientResponse guest = await api.get(
+        '/core/e32y/optional-api',
+      );
       expect(guest.statusCode, 200);
       expect(api.json(guest)['id'], isNull);
-      http.Response user = await api.get(
+      http.DoxHttpClientResponse user = await api.get(
         '/core/e32y/optional-api',
         token: 'e32y.auth',
       );
       expect(api.json(user)['name'], 'E32y Auth');
       // a JWT is no access token: the `tokens` guard does not take it
-      http.Response tokens = await api.get(
+      http.DoxHttpClientResponse tokens = await api.get(
         '/core/e32y/optional-tokens',
         token: 'e32y.auth',
       );

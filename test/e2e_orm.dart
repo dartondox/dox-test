@@ -12,7 +12,7 @@ import 'package:dox_test/app/models/user/user.model.dart';
 import 'package:dox_test/config/database.dart';
 import 'package:dox_test/config/env.dart';
 import 'package:dox_test/constants/app_constants.dart';
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart' show Api;
@@ -29,13 +29,16 @@ void ormTests(Api api) {
     test(
       'create: fillable map, json column, attach with pivot values',
       () async {
-        http.Response res = await api.post('/api/badges', <String, dynamic>{
-          'name': ' Gold ',
-          'code': '0042',
-          'meta': '{"color":"gold","tags":["top","new"]}',
-          'score': 90,
-          'post_ids': <int>[data.posts[0], data.posts[1]],
-        });
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/badges',
+          <String, dynamic>{
+            'name': ' Gold ',
+            'code': '0042',
+            'meta': '{"color":"gold","tags":["top","new"]}',
+            'score': 90,
+            'post_ids': <int>[data.posts[0], data.posts[1]],
+          },
+        );
         expect(res.statusCode, 201, reason: res.body);
         Map<String, dynamic> body = api.json(res);
         data.badges['Gold'] = body['id'];
@@ -59,11 +62,10 @@ void ormTests(Api api) {
     );
 
     test('create: Laravel-style rules (422)', () async {
-      http.Response res = await api.post('/api/badges', <String, dynamic>{
-        'name': 'Gold',
-        'code': '42',
-        'meta': '{bad json',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/badges',
+        <String, dynamic>{'name': 'Gold', 'code': '42', 'meta': '{bad json'},
+      );
       expect(res.statusCode, 422);
       expect(api.json(res), <String, dynamic>{
         'code': 'The code must be 4 digits',
@@ -72,11 +74,14 @@ void ormTests(Api api) {
     });
 
     test('create: the database rules run when the rest is good', () async {
-      http.Response res = await api.post('/api/badges', <String, dynamic>{
-        'name': 'Gold',
-        'aliases': <String>['Free name', 'Gold'],
-        'post_ids': <int>[data.posts[0], 999999],
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/badges',
+        <String, dynamic>{
+          'name': 'Gold',
+          'aliases': <String>['Free name', 'Gold'],
+          'post_ids': <int>[data.posts[0], 999999],
+        },
+      );
       expect(res.statusCode, 422);
       // a list is one query, and the error names the bad item
       expect(api.json(res), <String, dynamic>{
@@ -94,11 +99,14 @@ void ormTests(Api api) {
         'Wood': 10,
       };
       for (MapEntry<String, int> e in scores.entries) {
-        http.Response res = await api.post('/api/badges', <String, dynamic>{
-          'name': e.key,
-          'score': e.value,
-          'aliases': <String>['${e.key} 2'],
-        });
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/badges',
+          <String, dynamic>{
+            'name': e.key,
+            'score': e.value,
+            'aliases': <String>['${e.key} 2'],
+          },
+        );
         expect(res.statusCode, 201, reason: res.body);
         data.badges[e.key] = api.json(res)['id'];
       }
@@ -133,7 +141,9 @@ void ormTests(Api api) {
 
     test('cursorPaginate: a bad cursor from the user gives page 1', () async {
       for (String bad in <String>['abc', 'eyJ4IjoxfQ', '%00%01']) {
-        http.Response res = await api.get('/api/badges?per_page=2&cursor=$bad');
+        http.DoxHttpClientResponse res = await api.get(
+          '/api/badges?per_page=2&cursor=$bad',
+        );
         expect(res.statusCode, 200, reason: '$bad: ${res.body}');
         expect(_names(api.json(res)['data']), <String>['Gold', 'Silver']);
       }
@@ -156,7 +166,7 @@ void ormTests(Api api) {
 
     test('sync: attached, detached and updated, with pivot values', () async {
       int gold = data.badges['Gold']!;
-      http.Response res = await api.put(
+      http.DoxHttpClientResponse res = await api.put(
         '/api/badges/$gold/posts',
         <String, dynamic>{
           'post_ids': <int>[data.posts[1], data.posts[2]],
@@ -191,7 +201,7 @@ void ormTests(Api api) {
 
     test('syncWithoutDetaching keeps the other posts', () async {
       int gold = data.badges['Gold']!;
-      http.Response res = await api.put(
+      http.DoxHttpClientResponse res = await api.put(
         '/api/badges/$gold/posts',
         <String, dynamic>{
           'post_ids': <int>[data.posts[0]],
@@ -211,7 +221,7 @@ void ormTests(Api api) {
       'sync: a post that does not exist is a 422, no link changes',
       () async {
         int gold = data.badges['Gold']!;
-        http.Response res = await api.put(
+        http.DoxHttpClientResponse res = await api.put(
           '/api/badges/$gold/posts',
           <String, dynamic>{
             'post_ids': <int>[999999],
@@ -263,7 +273,7 @@ void ormTests(Api api) {
 
     test('polymorphic: morphMany, morphTo with the morph map', () async {
       int gold = data.badges['Gold']!;
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/badges/$gold/reactions',
         <String, dynamic>{'emoji': 'fire'},
       );
@@ -755,7 +765,10 @@ void ormTests(Api api) {
     }
 
     test('every rule passes', () async {
-      http.Response res = await api.post('/api/system/rules', good());
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/rules',
+        good(),
+      );
       expect(res.statusCode, 200, reason: res.body);
       expect(api.json(res)['ok'], true);
     });
@@ -768,7 +781,10 @@ void ormTests(Api api) {
           ..remove('team_name')
           ..remove('email')
           ..remove('phone');
-        http.Response res = await api.post('/api/system/rules', body);
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/system/rules',
+          body,
+        );
         expect(res.statusCode, 200, reason: res.body);
       },
     );
@@ -777,7 +793,10 @@ void ormTests(Api api) {
       Map<String, dynamic> body = good()
         ..remove('team_name')
         ..remove('phone');
-      http.Response res = await api.post('/api/system/rules', body);
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/rules',
+        body,
+      );
       expect(res.statusCode, 422);
       expect(api.json(res), <String, dynamic>{
         'team_name': 'The team_name is required when kind is team',
@@ -786,17 +805,20 @@ void ormTests(Api api) {
     });
 
     test('every other rule fails with its own key (422)', () async {
-      http.Response res = await api.post('/api/system/rules', <String, dynamic>{
-        ...good(),
-        'pin': '12a',
-        'starts_on': '2023-02-29',
-        'password': 'password',
-        'password_confirmation': 'password',
-        'code_again': 'B2',
-        'ip': '01.1.1.1',
-        'data': '{',
-        'slug': 'a b',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/rules',
+        <String, dynamic>{
+          ...good(),
+          'pin': '12a',
+          'starts_on': '2023-02-29',
+          'password': 'password',
+          'password_confirmation': 'password',
+          'code_again': 'B2',
+          'ip': '01.1.1.1',
+          'data': '{',
+          'slug': 'a b',
+        },
+      );
       expect(res.statusCode, 422);
       expect((api.json(res) as Map<String, dynamic>).keys.toSet(), <String>{
         'pin',
@@ -812,7 +834,10 @@ void ormTests(Api api) {
     test('password: a good password with a wrong confirmation fails', () async {
       Map<String, dynamic> body = good()
         ..['password_confirmation'] = 'Secret124';
-      http.Response res = await api.post('/api/system/rules', body);
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/system/rules',
+        body,
+      );
       expect(res.statusCode, 422);
       expect((api.json(res) as Map<String, dynamic>).keys, <String>[
         'password',
@@ -822,7 +847,7 @@ void ormTests(Api api) {
     test(
       'fluent schema: exists, unique and between read the database',
       () async {
-        http.Response ok = await api.post(
+        http.DoxHttpClientResponse ok = await api.post(
           '/api/system/rules/fluent',
           <String, dynamic>{
             'badge': 'Gold',
@@ -838,7 +863,7 @@ void ormTests(Api api) {
         });
 
         User user = (await User().find(data.userId))!;
-        http.Response bad = await api.post(
+        http.DoxHttpClientResponse bad = await api.post(
           '/api/system/rules/fluent',
           <String, dynamic>{'badge': 'Nope', 'email': user.email, 'level': 11},
         );
@@ -852,15 +877,21 @@ void ormTests(Api api) {
     );
 
     test('file rules: real MIME type, min size, image size', () async {
-      Future<http.Response> send(List<int> bytes, String name) {
+      Future<http.DoxHttpClientResponse> send(List<int> bytes, String name) {
         return api.uploadBytes('/api/files/photo', 'photo', bytes, name);
       }
 
-      http.Response ok = await send(OrmData.png(4, 4, 2048), 'a.png');
+      http.DoxHttpClientResponse ok = await send(
+        OrmData.png(4, 4, 2048),
+        'a.png',
+      );
       expect(ok.statusCode, 201, reason: ok.body);
 
       // the bytes decide: a png with no known extension passes
-      http.Response blob = await send(OrmData.png(4, 4, 2048), 'blob');
+      http.DoxHttpClientResponse blob = await send(
+        OrmData.png(4, 4, 2048),
+        'blob',
+      );
       expect(blob.statusCode, 201, reason: blob.body);
 
       // a png named .gif: the name and the bytes do not agree
@@ -894,7 +925,7 @@ void ormTests(Api api) {
       test('$disk: append, prepend', () async {
         String key = 'notes/$disk-log.txt';
         Future<String> add(String text, {bool atStart = false}) async {
-          http.Response res = await api.post(
+          http.DoxHttpClientResponse res = await api.post(
             '/api/storage/$disk/text/$key',
             <String, dynamic>{'text': text, 'at_start': atStart},
           );
@@ -912,7 +943,9 @@ void ormTests(Api api) {
     for (String disk in <String>['local', 's3', 'public']) {
       test('$disk: size, lastModified, url', () async {
         String key = 'notes/$disk-log.txt';
-        http.Response res = await api.get('/api/storage/$disk/info/$key');
+        http.DoxHttpClientResponse res = await api.get(
+          '/api/storage/$disk/info/$key',
+        );
         expect(res.statusCode, 200, reason: res.body);
         Map<String, dynamic> info = api.json(res);
         expect(info['size'], 5);
@@ -924,7 +957,7 @@ void ormTests(Api api) {
         } else if (disk == 'public') {
           // no `url` option: `/storage/<path>`
           expect(url, '/storage/$key');
-          http.Response file = await api.get(url);
+          http.DoxHttpClientResponse file = await api.get(url);
           expect(file.statusCode, 200);
           expect(file.body, 'a\nb\nc');
         } else {
@@ -935,7 +968,7 @@ void ormTests(Api api) {
 
     test('size of a missing file is a 404', () async {
       for (String disk in <String>['local', 's3']) {
-        http.Response res = await api.get(
+        http.DoxHttpClientResponse res = await api.get(
           '/api/storage/$disk/info/nope/none.txt',
         );
         expect(res.statusCode, 404, reason: '$disk: ${res.body}');
@@ -943,7 +976,7 @@ void ormTests(Api api) {
     });
 
     test('makeDirectory: a real folder on local, nothing on s3', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/storage/local/dirs/made/here',
         <String, dynamic>{},
       );
@@ -973,7 +1006,7 @@ void ormTests(Api api) {
       String url = api.json(
         await api.get('/api/storage/local/signed/$key'),
       )['url'];
-      http.Response own = await http.get(Uri.parse(url));
+      http.DoxHttpClientResponse own = await http.get(Uri.parse(url));
       expect(own.statusCode, 200);
       expect(own.body, 'on local');
 
@@ -995,13 +1028,13 @@ void ormTests(Api api) {
         sha256,
         utf8.encode(secret),
       ).convert(utf8.encode('$key\n$expires')).toString();
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/files/$key?expires=$expires&signature=$signature',
       );
       expect(res.statusCode, 200);
       expect(res.body, 'on local');
 
-      http.Response bad = await api.get(
+      http.DoxHttpClientResponse bad = await api.get(
         '/files/$key?expires=$expires&signature=${signature}0',
       );
       expect(bad.statusCode, 403);

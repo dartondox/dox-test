@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart';
@@ -13,21 +13,27 @@ import 'e2e_test.dart';
 void coreTests(Api api) {
   group('3.1.0 dox_core: routes', () {
     test('Route.match: GET and POST work, PUT gets 405', () async {
-      http.Response get = await api.get('/core/match');
+      http.DoxHttpClientResponse get = await api.get('/core/match');
       expect(api.json(get), <String, dynamic>{'method': 'GET'});
-      http.Response post = await api.post('/core/match', <String, dynamic>{});
+      http.DoxHttpClientResponse post = await api.post(
+        '/core/match',
+        <String, dynamic>{},
+      );
       expect(api.json(post), <String, dynamic>{'method': 'POST'});
-      http.Response put = await api.put('/core/match', <String, dynamic>{});
+      http.DoxHttpClientResponse put = await api.put(
+        '/core/match',
+        <String, dynamic>{},
+      );
       expect(put.statusCode, 405);
     });
 
     test('Route.any: five methods, CORS preflight still works', () async {
       for (String method in <String>['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
-        http.Response res = await api.send(method, '/core/any');
+        http.DoxHttpClientResponse res = await api.send(method, '/core/any');
         expect(res.statusCode, 200, reason: method);
         expect(api.json(res)['method'], method);
       }
-      http.Response options = await api.send(
+      http.DoxHttpClientResponse options = await api.send(
         'OPTIONS',
         '/core/any',
         headers: <String, String>{
@@ -40,19 +46,19 @@ void coreTests(Api api) {
     });
 
     test('Route.redirect gives 302, permanentRedirect gives 301', () async {
-      http.Response old = await api.send('GET', '/core/old');
+      http.DoxHttpClientResponse old = await api.send('GET', '/core/old');
       expect(old.statusCode, 302);
       expect(old.headers['location'], '/core/new');
-      http.Response moved = await api.send('POST', '/core/moved');
+      http.DoxHttpClientResponse moved = await api.send('POST', '/core/moved');
       expect(moved.statusCode, 301);
       expect(moved.headers['location'], '/core/new');
       expect((await api.get('/core/new')).body, 'new page');
     });
 
     test('.where: digits go to the id route, text to the next', () async {
-      http.Response id = await api.get('/core/items/12');
+      http.DoxHttpClientResponse id = await api.get('/core/items/12');
       expect(api.json(id), <String, dynamic>{'by': 'id', 'id': 12});
-      http.Response slug = await api.get('/core/items/blue-shoe');
+      http.DoxHttpClientResponse slug = await api.get('/core/items/blue-shoe');
       expect(api.json(slug), <String, dynamic>{
         'by': 'slug',
         'slug': 'blue-shoe',
@@ -60,24 +66,27 @@ void coreTests(Api api) {
     });
 
     test('Route.fallback answers a GET with no route in its group', () async {
-      http.Response res = await api.get('/core/nothing/here');
+      http.DoxHttpClientResponse res = await api.get('/core/nothing/here');
       expect(res.statusCode, 404);
       expect(api.json(res), <String, dynamic>{
         'message': 'no page at /core/nothing/here',
       });
 
       // not for POST, and not outside the /core group
-      http.Response post = await api.post('/core/nothing', <String, dynamic>{});
+      http.DoxHttpClientResponse post = await api.post(
+        '/core/nothing',
+        <String, dynamic>{},
+      );
       expect(post.statusCode, 404);
       expect(post.body, isNot(contains('no page at')));
-      http.Response other = await api.get('/api/nothing-here');
+      http.DoxHttpClientResponse other = await api.get('/api/nothing-here');
       expect(other.body, isNot(contains('no page at')));
     });
 
     test(
       'MethodOverride: a form POST with _method reaches PUT and DELETE',
       () async {
-        Future<http.Response> form(String path, String method) {
+        Future<http.DoxHttpClientResponse> form(String path, String method) {
           return api.send(
             'POST',
             path,
@@ -97,17 +106,21 @@ void coreTests(Api api) {
         );
 
         // JSON works too
-        http.Response json = await api.post('/core/override', <String, dynamic>{
-          '_method': 'PATCH',
-        });
+        http.DoxHttpClientResponse json = await api.post(
+          '/core/override',
+          <String, dynamic>{'_method': 'PATCH'},
+        );
         expect(api.json(json)['method'], 'PATCH');
 
         // GET is not a method to change to: the POST stays a POST (405)
-        http.Response get = await form('/core/override', 'GET');
+        http.DoxHttpClientResponse get = await form('/core/override', 'GET');
         expect(get.statusCode, 405);
 
         // a path with no route for any method is a plain 404
-        http.Response none = await form('/core/no-route-here', 'PUT');
+        http.DoxHttpClientResponse none = await form(
+          '/core/no-route-here',
+          'PUT',
+        );
         expect(none.statusCode, 404);
       },
     );
@@ -115,22 +128,22 @@ void coreTests(Api api) {
     test('Route.mount: whole path parts, longest prefix wins', () async {
       expect((await api.get('/core-mount')).body, 'outer /core-mount');
       expect((await api.get('/core-mount/a/b')).body, 'outer /core-mount/a/b');
-      http.Response inner = await api.get('/core-mount/inner/x');
+      http.DoxHttpClientResponse inner = await api.get('/core-mount/inner/x');
       expect(inner.body, 'inner /core-mount/inner/x');
 
       // `//` counts as one `/`
       expect((await api.get('/core-mount//inner/y')).body, startsWith('inner'));
 
       // not a mount: /core-mountain is a normal (unknown) path
-      http.Response near = await api.get('/core-mountain');
+      http.DoxHttpClientResponse near = await api.get('/core-mountain');
       expect(near.statusCode, 404);
       expect(near.body, isNot(contains('outer')));
     });
 
     test('Route.mount(middleware: true) runs the global middleware', () async {
-      http.Response inner = await api.get('/core-mount/inner/x');
+      http.DoxHttpClientResponse inner = await api.get('/core-mount/inner/x');
       expect(inner.headers['x-app-name'], 'dox-test');
-      http.Response outer = await api.get('/core-mount/x');
+      http.DoxHttpClientResponse outer = await api.get('/core-mount/x');
       expect(outer.headers['x-app-name'], isNull);
     });
   });
@@ -139,7 +152,7 @@ void coreTests(Api api) {
     String? etag;
 
     test('a file gets ETag, Last-Modified and its content type', () async {
-      http.Response res = await api.get('/core/assets/hello.txt');
+      http.DoxHttpClientResponse res = await api.get('/core/assets/hello.txt');
       expect(res.statusCode, 200);
       expect(res.body, 'hello static\n');
       expect(res.headers['content-type'], startsWith('text/plain'));
@@ -149,7 +162,7 @@ void coreTests(Api api) {
     });
 
     test('If-None-Match gets 304 with no body, same content type', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{'If-None-Match': etag!},
       );
@@ -159,10 +172,13 @@ void coreTests(Api api) {
     });
 
     test('HEAD works, a Range gives 206', () async {
-      http.Response head = await api.send('HEAD', '/core/assets/hello.txt');
+      http.DoxHttpClientResponse head = await api.send(
+        'HEAD',
+        '/core/assets/hello.txt',
+      );
       expect(head.statusCode, 200);
       expect(head.body, isEmpty);
-      http.Response range = await api.get(
+      http.DoxHttpClientResponse range = await api.get(
         '/core/assets/hello.txt',
         headers: <String, String>{'Range': 'bytes=0-4'},
       );
@@ -171,7 +187,7 @@ void coreTests(Api api) {
     });
 
     test('.well-known is served, other dot names are not', () async {
-      http.Response known = await api.get(
+      http.DoxHttpClientResponse known = await api.get(
         '/core/assets/.well-known/security.txt',
       );
       expect(known.statusCode, 200);
@@ -183,7 +199,7 @@ void coreTests(Api api) {
         '/core/assets/%2e%2e/%2e%2e/pubspec.yaml',
         '/core/assets/.well-known',
       ]) {
-        http.Response res = await api.get(path);
+        http.DoxHttpClientResponse res = await api.get(path);
         expect(res.statusCode, 404, reason: path);
         expect(res.body, isNot(contains('SECRET')), reason: path);
         expect(res.body, isNot(startsWith('hidden')), reason: path);
@@ -191,7 +207,7 @@ void coreTests(Api api) {
     });
 
     test('a route wins over a file with the same path', () async {
-      http.Response res = await api.get('/core/assets/route.txt');
+      http.DoxHttpClientResponse res = await api.get('/core/assets/route.txt');
       expect(res.body, 'from the route');
     });
   });
@@ -200,7 +216,7 @@ void coreTests(Api api) {
     test(
       'new request helpers: input dot keys, filled, exists, boolean',
       () async {
-        http.Response res = await api.send(
+        http.DoxHttpClientResponse res = await api.send(
           'POST',
           '/core/request/7?page=3',
           headers: <String, String>{
@@ -248,7 +264,7 @@ void coreTests(Api api) {
     test(
       'res.header replaces a header in any case, withHeaders adds',
       () async {
-        http.Response res = await api.get('/core/headers');
+        http.DoxHttpClientResponse res = await api.get('/core/headers');
         // one Cache-Control, not the one of cache() plus a second one
         expect(res.headers['cache-control'], 'no-store');
         expect(res.headers['x-one'], 'one');
@@ -257,7 +273,7 @@ void coreTests(Api api) {
     );
 
     test('withHeaders keeps the Content-Disposition of a download', () async {
-      http.Response res = await api.get('/core/download');
+      http.DoxHttpClientResponse res = await api.get('/core/download');
       expect(res.body, 'file body');
       expect(
         res.headers['content-disposition'],
@@ -270,7 +286,7 @@ void coreTests(Api api) {
       Browser browser = Browser(api);
       await browser.send('GET', '/core/flash/set', <String, String>{});
       await browser.send('GET', '/core/flash/keep', <String, String>{});
-      http.Response read = await browser.send(
+      http.DoxHttpClientResponse read = await browser.send(
         'GET',
         '/core/flash/read',
         <String, String>{},
@@ -307,30 +323,31 @@ void coreTests(Api api) {
 
   group('3.1.0 DTO rules', () {
     test('@RequiredIf: a company needs a company name', () async {
-      http.Response person = await api.post('/core/contacts', <String, dynamic>{
-        'account_type': 'person',
-      });
+      http.DoxHttpClientResponse person = await api.post(
+        '/core/contacts',
+        <String, dynamic>{'account_type': 'person'},
+      );
       expect(person.statusCode, 200, reason: person.body);
 
-      http.Response company = await api.post(
+      http.DoxHttpClientResponse company = await api.post(
         '/core/contacts',
         <String, dynamic>{'account_type': 'company'},
       );
       expect(company.statusCode, 422);
       expect(api.json(company).keys, <String>['company_name']);
 
-      http.Response ok = await api.post('/core/contacts', <String, dynamic>{
-        'account_type': 'company',
-        'company_name': 'Dox Ltd',
-      });
+      http.DoxHttpClientResponse ok = await api.post(
+        '/core/contacts',
+        <String, dynamic>{'account_type': 'company', 'company_name': 'Dox Ltd'},
+      );
       expect(api.json(ok)['company_name'], 'Dox Ltd');
     });
 
     test('@RequiredWith: a phone needs a country code', () async {
-      http.Response res = await api.post('/core/contacts', <String, dynamic>{
-        'account_type': 'person',
-        'phone': '555 1234',
-      });
+      http.DoxHttpClientResponse res = await api.post(
+        '/core/contacts',
+        <String, dynamic>{'account_type': 'person', 'phone': '555 1234'},
+      );
       expect(res.statusCode, 422);
       expect(api.json(res).keys, <String>['country_code']);
 
@@ -345,7 +362,7 @@ void coreTests(Api api) {
 
     test('@MimeTypes, @MinSize and @Dimensions check an upload', () async {
       // 1x1 and under 100 bytes
-      http.Response small = await api.uploadBytes(
+      http.DoxHttpClientResponse small = await api.uploadBytes(
         '/core/banner',
         'banner',
         Api.tinyPng,
@@ -355,7 +372,7 @@ void coreTests(Api api) {
       expect(api.json(small).keys, <String>['banner']);
 
       // text with a .png name
-      http.Response text = await api.uploadBytes(
+      http.DoxHttpClientResponse text = await api.uploadBytes(
         '/core/banner',
         'banner',
         List<int>.filled(200, 65),
@@ -364,7 +381,7 @@ void coreTests(Api api) {
       expect(text.statusCode, 422);
 
       // a 4x3 PNG of 200 bytes
-      http.Response ok = await api.uploadBytes(
+      http.DoxHttpClientResponse ok = await api.uploadBytes(
         '/core/banner',
         'banner',
         pngOfSize(4, 3, 200),
@@ -379,7 +396,7 @@ void coreTests(Api api) {
     String coraId = '';
 
     Future<String> login(String email, {String guard = 'auth'}) async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         guard == 'tokens' ? '/api/tokens/login' : '/api/auth/login',
         <String, dynamic>{'email': email, 'password': 'secret123'},
       );
@@ -388,7 +405,7 @@ void coreTests(Api api) {
     }
 
     test('a user and a JWT', () async {
-      http.Response res = await api.post(
+      http.DoxHttpClientResponse res = await api.post(
         '/api/auth/register',
         <String, dynamic>{
           'name': 'Cora',
@@ -403,7 +420,7 @@ void coreTests(Api api) {
     });
 
     test('"bearer" in lower case works', () async {
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/api/auth/me',
         headers: <String, String>{
           'Authorization': 'bearer ${api.tokens['cora']}',
@@ -414,7 +431,7 @@ void coreTests(Api api) {
     });
 
     test('AuthMiddleware(optional: true) and req.auth?.id()', () async {
-      http.Response guest = await api.get('/core/whoami');
+      http.DoxHttpClientResponse guest = await api.get('/core/whoami');
       expect(api.json(guest), <String, dynamic>{
         'auth_set': false,
         'id': null,
@@ -422,14 +439,17 @@ void coreTests(Api api) {
         'name': null,
       });
 
-      http.Response bad = await api.get(
+      http.DoxHttpClientResponse bad = await api.get(
         '/core/whoami',
         headers: <String, String>{'Authorization': 'Bearer not-a-jwt'},
       );
       expect(bad.statusCode, 200);
       expect(api.json(bad)['auth_set'], false);
 
-      http.Response user = await api.get('/core/whoami', token: 'cora');
+      http.DoxHttpClientResponse user = await api.get(
+        '/core/whoami',
+        token: 'cora',
+      );
       Map<String, dynamic> body = api.json(user);
       expect('${body['id']}', coraId);
       expect(body['guest'], false);
@@ -437,16 +457,19 @@ void coreTests(Api api) {
     });
 
     test('GuestMiddleware: guests in, a logged in user gets 403', () async {
-      http.Response guest = await api.get('/core/guest-only');
+      http.DoxHttpClientResponse guest = await api.get('/core/guest-only');
       expect(guest.statusCode, 200);
-      http.Response user = await api.get('/core/guest-only', token: 'cora');
+      http.DoxHttpClientResponse user = await api.get(
+        '/core/guest-only',
+        token: 'cora',
+      );
       expect(user.statusCode, 403);
       expect(api.json(user)['code'], 'already_logged_in');
     });
 
     test('JWT logout: the token stops at once, others still work', () async {
       api.tokens['cora2'] = await login('cora@mail.com');
-      http.Response out = await api.post(
+      http.DoxHttpClientResponse out = await api.post(
         '/api/auth/logout',
         <String, dynamic>{},
         token: 'cora2',
@@ -459,7 +482,7 @@ void coreTests(Api api) {
     test('access token: login gives oat_..., it can do all', () async {
       api.tokens['cora_oat'] = await login('cora@mail.com', guard: 'tokens');
       expect(api.tokens['cora_oat'], startsWith('oat_'));
-      http.Response res = await api.get(
+      http.DoxHttpClientResponse res = await api.get(
         '/api/tokens/can/posts:delete',
         token: 'cora_oat',
       );
@@ -468,25 +491,32 @@ void coreTests(Api api) {
     });
 
     test('access token with abilities: tokenCan checks them', () async {
-      http.Response res = await api.post('/api/tokens', <String, dynamic>{
-        'name': 'reader',
-        'abilities': <String>['posts:read'],
-      }, token: 'cora_oat');
+      http.DoxHttpClientResponse res = await api.post(
+        '/api/tokens',
+        <String, dynamic>{
+          'name': 'reader',
+          'abilities': <String>['posts:read'],
+        },
+        token: 'cora_oat',
+      );
       expect(res.statusCode, 201, reason: res.body);
       api.tokens['cora_reader'] = api.json(res)['token'];
 
-      http.Response read = await api.get(
+      http.DoxHttpClientResponse read = await api.get(
         '/api/tokens/can/posts:read',
         token: 'cora_reader',
       );
       expect(api.json(read)['can'], true);
-      http.Response write = await api.get(
+      http.DoxHttpClientResponse write = await api.get(
         '/api/tokens/can/posts:write',
         token: 'cora_reader',
       );
       expect(api.json(write)['can'], false);
 
-      http.Response list = await api.get('/api/tokens', token: 'cora_reader');
+      http.DoxHttpClientResponse list = await api.get(
+        '/api/tokens',
+        token: 'cora_reader',
+      );
       List<dynamic> tokens = api.json(list);
       expect(tokens.length, 2);
       expect(api.names(tokens), contains('reader'));
@@ -500,7 +530,7 @@ void coreTests(Api api) {
         401,
       );
       String oat = api.tokens['cora_oat']!;
-      http.Response wrong = await api.get(
+      http.DoxHttpClientResponse wrong = await api.get(
         '/api/tokens',
         headers: <String, String>{
           'Authorization': 'Bearer ${oat.substring(0, oat.length - 2)}xx',
@@ -510,7 +540,7 @@ void coreTests(Api api) {
     });
 
     test('revoke the current token, then revoke one by id', () async {
-      http.Response res = await api.delete(
+      http.DoxHttpClientResponse res = await api.delete(
         '/api/tokens/current',
         token: 'cora_reader',
       );
@@ -538,10 +568,13 @@ void coreTests(Api api) {
         'password': 'wrong',
       };
       for (int i = 0; i < 5; i++) {
-        http.Response res = await api.post('/api/auth/login', wrong);
+        http.DoxHttpClientResponse res = await api.post(
+          '/api/auth/login',
+          wrong,
+        );
         expect(res.statusCode, 401, reason: 'try ${i + 1}');
       }
-      http.Response res = await api.post('/api/auth/login', wrong);
+      http.DoxHttpClientResponse res = await api.post('/api/auth/login', wrong);
       expect(res.statusCode, 429, reason: res.body);
 
       // another account is not locked
@@ -596,7 +629,7 @@ void coreTests(Api api) {
     test('the session cookie of the web login logs the socket in', () async {
       Browser browser = Browser(api);
       await browser.send('GET', '/ping', <String, String>{});
-      http.Response res = await browser.send(
+      http.DoxHttpClientResponse res = await browser.send(
         'POST',
         '/web-auth/login',
         <String, String>{'Content-Type': 'application/json'},
@@ -660,7 +693,7 @@ void coreTests(Api api) {
 
     test('dox_view: a form with _method=DELETE and _token works', () async {
       Browser browser = Browser(api);
-      http.Response page = await browser.send(
+      http.DoxHttpClientResponse page = await browser.send(
         'GET',
         '/views',
         <String, String>{},
@@ -669,7 +702,7 @@ void coreTests(Api api) {
           .firstMatch(page.body)![1]!;
 
       /// like a browser form: the cookies and the fields, no XSRF header
-      Future<http.Response> form(Map<String, String> fields) {
+      Future<http.DoxHttpClientResponse> form(Map<String, String> fields) {
         return api.send(
           'POST',
           '/views/notes/999',
@@ -681,10 +714,12 @@ void coreTests(Api api) {
         );
       }
 
-      http.Response noToken = await form(<String, String>{'_method': 'DELETE'});
+      http.DoxHttpClientResponse noToken = await form(<String, String>{
+        '_method': 'DELETE',
+      });
       expect(noToken.statusCode, 419);
 
-      http.Response res = await form(<String, String>{
+      http.DoxHttpClientResponse res = await form(<String, String>{
         '_method': 'DELETE',
         '_token': token,
       });
@@ -693,14 +728,14 @@ void coreTests(Api api) {
     });
 
     test('dox_view: errors.email prints nothing with no session', () async {
-      http.Response res = await api.get('/core/plain-view');
+      http.DoxHttpClientResponse res = await api.get('/core/plain-view');
       expect(res.statusCode, 200, reason: res.body);
       expect(res.body, contains('Hello Dox'));
       expect(res.body, contains('<p class="error"></p>'));
     });
 
     test('dox_inertia: auth.user is a nested function prop', () async {
-      http.Response html = await api.get('/inertia/notes');
+      http.DoxHttpClientResponse html = await api.get('/inertia/notes');
       expect(html.statusCode, 200, reason: html.body);
       String page = RegExp(
         r'data-page="app" type="application/json">(.*?)</script>',
@@ -711,7 +746,7 @@ void coreTests(Api api) {
 
     test('dox_inertia: the flash is kept over a 409', () async {
       Browser browser = Browser(api);
-      http.Response html = await browser.send(
+      http.DoxHttpClientResponse html = await browser.send(
         'GET',
         '/inertia/notes',
         <String, String>{},
@@ -730,7 +765,7 @@ void coreTests(Api api) {
         };
       }
 
-      http.Response post = await browser.send(
+      http.DoxHttpClientResponse post = await browser.send(
         'POST',
         '/inertia/notes',
         headers(version),
@@ -739,14 +774,14 @@ void coreTests(Api api) {
       expect(post.statusCode, 302, reason: post.body);
 
       // a new deploy: the client has an old version
-      http.Response stale = await browser.send(
+      http.DoxHttpClientResponse stale = await browser.send(
         'GET',
         '/inertia/notes',
         headers('old'),
       );
       expect(stale.statusCode, 409);
 
-      http.Response next = await browser.send(
+      http.DoxHttpClientResponse next = await browser.send(
         'GET',
         '/inertia/notes',
         headers(version),

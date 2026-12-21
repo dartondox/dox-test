@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
+import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
 import 'e2e_test.dart' show Api;
@@ -182,8 +182,10 @@ class _SentryApp {
     );
   }
 
-  Future<http.Response> get(String path, [Map<String, String>? headers]) =>
-      http.get(Uri.parse('$base$path'), headers: headers);
+  Future<http.DoxHttpClientResponse> get(
+    String path, [
+    Map<String, String>? headers,
+  ]) => http.get(Uri.parse('$base$path'), headers: headers);
 }
 
 /// the spans of a transaction item
@@ -240,7 +242,7 @@ void _sentryGroup(bool groups) {
         await Future.wait(<Future<void>>[a.start(), b.start()]);
 
         // 1: an error in a controller, with secrets in the request
-        http.Response boom = await http.post(
+        http.DoxHttpClientResponse boom = await http.post(
           Uri.parse('${a.base}/sentry/boom/42?run=$run&token=supersecret-$run'),
           headers: <String, String>{
             'Content-Type': 'application/json',
@@ -253,12 +255,12 @@ void _sentryGroup(bool groups) {
         // 2: log lines
         expect((await a.get('/sentry/log?run=$run')).statusCode, 200);
         // 3: queries, cache, Redis and an outgoing call
-        http.Response work = await a.get(
+        http.DoxHttpClientResponse work = await a.get(
           '/sentry/work?run=$run&target=http://127.0.0.1:${target.port}/x',
         );
         expect(work.statusCode, 200, reason: work.body);
         // 4: instance A calls instance B
-        http.Response call = await a.get(
+        http.DoxHttpClientResponse call = await a.get(
           '/sentry/call?run=$run'
           '&url=${Uri.encodeComponent('${b.base}/sentry/leaf?run=$run')}',
         );
