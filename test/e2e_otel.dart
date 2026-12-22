@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
+import 'db_names.dart';
 import 'e2e_test.dart' show Api;
 
 /// dox_otel in a real app, on the database of the main run: two server
@@ -334,7 +335,7 @@ void _otelGroup(bool groups, String protocol) {
       expect(jobQueries, isNotEmpty);
       expect(
         jobQueries.map((Map<String, dynamic> s) => _attrs(s)['db.system.name']),
-        everyElement('postgresql'),
+        everyElement(DbNames.otelSystem),
       );
       expect(
         jobQueries.map((Map<String, dynamic> s) => s['traceId']),
@@ -398,7 +399,7 @@ void _otelGroup(bool groups, String protocol) {
         workKids
             .where(
               (Map<String, dynamic> s) =>
-                  _attrs(s)['db.system.name'] == 'postgresql',
+                  _attrs(s)['db.system.name'] == DbNames.otelSystem,
             )
             .map((Map<String, dynamic> s) => s['name']),
         unorderedEquals(<String>['SELECT users', 'SELECT posts']),

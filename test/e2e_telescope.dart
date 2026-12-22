@@ -7,6 +7,7 @@ import 'package:dox_http_client/functions.dart' as http;
 import 'package:ioredis/ioredis.dart';
 import 'package:test/test.dart';
 
+import 'db_names.dart';
 import 'e2e_310_core.dart' show PortApi;
 import 'e2e_test.dart' show Api;
 
@@ -61,7 +62,7 @@ void _errorBatches() {
       );
       expect(
         queries.map((Map<String, dynamic> q) => _content(q)['sql']),
-        contains(contains('"users"')),
+        contains(contains(DbNames.quoted('users'))),
       );
       expect(await _entries('requests', 'run=$run-fast'), hasLength(1));
       // the batch with no error is dropped
@@ -324,9 +325,9 @@ void _telescopeGroup(bool groups) {
         String batch = '${req['batch_id']}';
         List<Map<String, dynamic>> queries = await _batch(batch, 'queries');
         expect(queries, hasLength(2), reason: '${c['uri']}');
-        expect(_content(queries[0])['sql'], contains('"users"'));
-        expect(_content(queries[1])['sql'], contains('"posts"'));
-        expect(_content(queries[0])['connection'], 'postgres');
+        expect(_content(queries[0])['sql'], contains(DbNames.quoted('users')));
+        expect(_content(queries[1])['sql'], contains(DbNames.quoted('posts')));
+        expect(_content(queries[0])['connection'], DbNames.connection);
         List<Map<String, dynamic>> errors = await _batch(batch, 'exceptions');
         expect(errors, hasLength(1));
         // the error of this request, not of another one
@@ -442,7 +443,7 @@ void _telescopeGroup(bool groups) {
       List<Map<String, dynamic>> queries = await _batch(batch, 'queries');
       expect(
         queries.map((Map<String, dynamic> q) => _content(q)['sql']),
-        contains(contains('INSERT INTO "tags"')),
+        contains(contains('INSERT INTO ${DbNames.quoted('tags')}')),
       );
       List<Map<String, dynamic>> models = await _batch(batch, 'models');
       expect(_content(models.single)['model'], 'Tag');
