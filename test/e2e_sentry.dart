@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dox_http_client/functions.dart' as http;
 import 'package:test/test.dart';
 
+import 'db_names.dart';
 import 'e2e_test.dart' show Api;
 
 /// dox_sentry in a real app, on the database of the main run: two server
@@ -345,7 +346,7 @@ void _sentryGroup(bool groups) {
         List<Map<String, dynamic>> spans = _spans(boomTx);
         expect(spans, hasLength(1));
         expect(spans.single['op'], 'db.sql.query');
-        expect(spans.single['description'], contains('"users"'));
+        expect(spans.single['description'], contains(DbNames.quoted('users')));
         expect(spans.single['parent_span_id'], _traceOf(boomTx)['span_id']);
       });
 
@@ -394,7 +395,10 @@ void _sentryGroup(bool groups) {
           spans
               .where((Map<String, dynamic> s) => s['op'] == 'db.sql.query')
               .map((Map<String, dynamic> s) => s['description']),
-          unorderedEquals(<Matcher>[contains('"users"'), contains('"posts"')]),
+          unorderedEquals(<Matcher>[
+            contains(DbNames.quoted('users')),
+            contains(DbNames.quoted('posts')),
+          ]),
         );
       });
 
@@ -409,7 +413,10 @@ void _sentryGroup(bool groups) {
         expect(_traceOf(leaf)['parent_span_id'], callSpans.single['span_id']);
         List<Map<String, dynamic>> leafSpans = _spans(leaf);
         expect(leafSpans, hasLength(1));
-        expect(leafSpans.single['description'], contains('"tags"'));
+        expect(
+          leafSpans.single['description'],
+          contains(DbNames.quoted('tags')),
+        );
       });
 
       test('a job of a real worker is a transaction with its queries', () {
@@ -418,7 +425,7 @@ void _sentryGroup(bool groups) {
             if (i.json['transaction'] == 'RecordStep' &&
                 _spans(i).any(
                   (Map<String, dynamic> s) =>
-                      '${s['description']}'.contains('"tags"'),
+                      '${s['description']}'.contains(DbNames.quoted('tags')),
                 ))
               i,
         ];
