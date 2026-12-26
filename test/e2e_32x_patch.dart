@@ -1006,15 +1006,22 @@ void patch32xTests(Api api) {
     });
 
     test('strict mode warns about a blocking route and Hash.make', () async {
-      await child.get('/core/e32x/block');
+      // With `dart run`, the first call of a route on an isolate has a limit
+      // of 1 second, as Dart compiles the code in it. With 3 isolates, 4
+      // calls give one isolate a second call, which has the 50 ms limit.
+      for (int i = 0; i < 4; i++) {
+        await child.get('/core/e32x/block');
+      }
       await child.get('/core/e32x/hash-sync');
+      String blocked = 'GET /core/e32x/block blocked the isolate';
       expect(
-        await waitFor(() => '$log'.contains('Hash.makeAsync')),
+        await waitFor(
+          () => '$log'.contains('Hash.makeAsync') && '$log'.contains(blocked),
+        ),
         true,
         reason: '$log',
       );
       expect('$log', contains('[strict]'));
-      expect('$log', contains('/core/e32x/block'));
     });
   });
 }
