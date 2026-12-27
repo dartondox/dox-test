@@ -1016,7 +1016,9 @@ void patch32xTests(Api api) {
       String blocked = 'GET /core/e32x/block blocked the isolate';
       expect(
         await waitFor(
-          () => '$log'.contains('Hash.makeAsync') && '$log'.contains(blocked),
+          () =>
+              '$log'.contains('Hash.make ran in the web server') &&
+              '$log'.contains(blocked),
         ),
         true,
         reason: '$log',
