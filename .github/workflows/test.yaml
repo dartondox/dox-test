@@ -152,27 +152,21 @@ jobs:
             echo "$repo: $ref"
             git clone -q --depth 1 --branch "$ref" "https://github.com/dartondox/$repo.git" "$repo"
           done
-      # Caches the Rust dependencies of the native packages.
+      # Caches the Rust dependencies of dox_http_native.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
             dox-http-native/native -> target
             dox-http-native/packages/dox-http-native/native -> target
-            dox-postgres-native/native -> target
-            dox-mysql-native/native -> target
-      # Builds the native libraries of the clones, for this machine only
-      # (linux x64), into native/target/release. Their build hooks take the
-      # library from there.
-      - name: Build the native libraries
+      # Builds the Rust library of the dox_http_native clone, for this
+      # machine only (linux x64), into native/target/release. Its build hook
+      # takes the library from there. The database drivers are Dart.
+      - name: Build the native library
         run: |
-          for repo in dox-http-native dox-postgres-native dox-mysql-native; do
-            start=$SECONDS
-            manifest="$repo/native/Cargo.toml"
-            # a repo that keeps its packages in packages/ (a pub workspace)
-            [ -f "$manifest" ] || manifest="$repo/packages/$repo/native/Cargo.toml"
-            cargo build --release --manifest-path "$manifest"
-            echo "$repo: built in $((SECONDS - start))s"
-          done
+          manifest=dox-http-native/native/Cargo.toml
+          # a repo that keeps its packages in packages/ (a pub workspace)
+          [ -f "$manifest" ] || manifest=dox-http-native/packages/dox-http-native/native/Cargo.toml
+          cargo build --release --manifest-path "$manifest"
       # sqlite3 v3 bundles SQLite with a build hook. No system library needed.
       - uses: dart-lang/setup-dart@v1
         with:
