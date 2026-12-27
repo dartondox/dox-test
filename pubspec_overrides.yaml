@@ -10,6 +10,10 @@ dependency_overrides:
     path: ../dox/packages/dox-builder
   dox_core:
     path: ../dox/packages/dox-core
+  dox_io:
+    path: ../dox/packages/dox-io
+  dox_convert:
+    path: ../dox/packages/dox-convert
   dox_http_server:
     path: ../dox/packages/dox-http-server
   dox_graphql:
@@ -21,7 +25,7 @@ dependency_overrides:
   dox_grpc:
     path: ../dox-grpc
   dox_http_client:
-    path: ../dox-http-native/packages/dox-http-client
+    path: ../dox/packages/dox-http-client
   dox_http_native:
     path: ../dox-http-native/packages/dox-http-native
   dox_inertia:
