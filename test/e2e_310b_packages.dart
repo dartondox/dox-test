@@ -737,19 +737,19 @@ void _cliTests() {
         File cache = File('.dart_tool/dox/commands.json');
         // a first run writes the cache and the runner
         ProcessResult first = await dox(<String>['queue:table']);
-        expect(
-          '${first.stdout}${first.stderr}',
-          contains('create_queue_tables'),
-        );
+        String there =
+            'The queue table migrations are already in db/migration.';
+        expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
+        expect('${first.stdout}${first.stderr}', contains(there));
         expect(cache.existsSync(), true);
         expect(runner.existsSync(), true);
 
         runner.deleteSync();
         ProcessResult r = await dox(<String>['queue:table']);
         String out = '${r.stdout}${r.stderr}';
-        // the same answer as before: the migration is there (exit 1)
-        expect(r.exitCode, first.exitCode, reason: out);
-        expect(out, contains('create_queue_tables'));
+        // the same answer as before: the migrations are there (exit 1)
+        expect(r.exitCode, 1, reason: out);
+        expect(out, contains(there));
         expect(out, isNot(contains('FileSystemException')));
         expect(runner.existsSync(), true);
       },

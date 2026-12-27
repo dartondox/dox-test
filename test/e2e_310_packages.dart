@@ -1432,7 +1432,11 @@ void _cliTests() {
         });
         ProcessResult r = await dox(<String>['queue:table']);
         expect(r.exitCode, 1, reason: '${r.stdout}${r.stderr}');
-        expect('${r.stdout}${r.stderr}', contains('create_queue_tables'));
+        // the app has all queue tables, so no migration is missing
+        expect(
+          '${r.stdout}${r.stderr}',
+          contains('The queue table migrations are already in db/migration.'),
+        );
         List<String> after = Directory('db/migration')
             .listSync()
             .map((FileSystemEntity e) => e.path)
