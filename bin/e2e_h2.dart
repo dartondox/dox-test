@@ -57,5 +57,5 @@ void main() async {
       errorPage: old.errorPage,
     ),
   );
-  await Dox().startServer(server: appServer);
+  await Dox().startServer();
 }

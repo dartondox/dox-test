@@ -44,5 +44,5 @@ void main() async {
       strict: old.strict,
     ),
   );
-  await Dox().startServer(server: appServer);
+  await Dox().startServer();
 }
