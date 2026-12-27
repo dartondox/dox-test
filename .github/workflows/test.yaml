@@ -152,6 +152,26 @@ jobs:
             echo "$repo: $ref"
             git clone -q --depth 1 --branch "$ref" "https://github.com/dartondox/$repo.git" "$repo"
           done
+      # The C++ libraries of dox_io, dox_http_client and dox_convert: a version
+      # that is not released has no library to download. The key has the
+      # sources, so they build one time for each change.
+      - name: Libraries from the cache
+        id: libs
+        uses: actions/cache@v4
+        with:
+          path: |
+            dox/packages/dox-io/build/tls
+            dox/packages/dox-http-client/build/native
+            dox/packages/dox-convert/build/convert
+          key: dox-libs-${{ runner.os }}-${{ hashFiles('dox/packages/*/tool/build_*.sh', 'dox/packages/*/tool/native/**', 'dox/packages/dox-convert/tool/*.cpp') }}
+      - name: Build the C++ libraries
+        if: steps.libs.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build
+          (cd dox/packages/dox-io && tool/build_tls.sh build/tls)
+          (cd dox/packages/dox-http-client && tool/build_native.sh build/native)
+          (cd dox/packages/dox-convert && tool/build_convert.sh build/convert)
       # Caches the Rust dependencies of dox_http_native.
       - uses: Swatinem/rust-cache@v2
         with:
