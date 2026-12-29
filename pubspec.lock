@@ -253,10 +253,10 @@ packages:
     dependency: "direct main"
     description:
       name: dox_core
-      sha256: "425479f8b3ba0edc38eac02d0bc3044bcd9a70aeca9e6fa5c179c3e2ae7c9f7a"
+      sha256: "05b47698bd80f8d617378da13ef9b667ab78686b3cd2a91c30696b0076b22aef"
       url: "https://pub.dev"
     source: hosted
-    version: "3.3.1"
+    version: "3.3.2"
   dox_graphql:
     dependency: "direct main"
     description:
